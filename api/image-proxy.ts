@@ -14,6 +14,7 @@ interface VercelRes {
 const ALLOWED_IMAGE_HOSTS = new Set([
   'openaccess-cdn.clevelandart.org',
   'upload.wikimedia.org',
+  'images.metmuseum.org',
 ]);
 
 function queryString(val: string | string[] | undefined): string {
@@ -26,7 +27,7 @@ function sanitizeFilename(name: string): string {
 }
 
 export default async function handler(req: VercelReq, res: VercelRes) {
-  if (req.method && req.method !== 'GET') {
+  if (req.method && req.method !== 'GET' && req.method !== 'HEAD') {
     res.status(405).json({ error: 'Method not allowed' });
     return;
   }

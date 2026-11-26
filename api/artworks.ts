@@ -11,6 +11,8 @@ interface VercelRes {
 }
 
 const CMA_API_BASE = 'https://openaccess-api.clevelandart.org/api/artworks/';
+const MET_SEARCH_BASE = 'https://collectionapi.metmuseum.org/public/collection/v1.1/search';
+const MET_OBJECT_BASE = 'https://collectionapi.metmuseum.org/public/collection/v1/objects';
 
 const ALLOWED_TYPES = new Set(['Painting', 'Print', 'Drawing']);
 
@@ -24,9 +26,12 @@ const ALLOWED_DEPARTMENTS = new Set([
   'Islamic Art',
 ]);
 
+const ALLOWED_MET_DEPTS = new Set(['6', '11', '1', '21']);
+
 const MASTER_NAME_ZH: Array<[RegExp, string]> = [
   [/claude monet/i, '克劳德·莫奈'],
   [/vincent van gogh/i, '文森特·梵高'],
+  [/johannes vermeer/i, '约翰内斯·维米尔'],
   [/rembrandt/i, '伦勃朗'],
   [/pablo picasso/i, '巴勃罗·毕加索'],
   [/edgar degas/i, '埃德加·德加'],
@@ -39,6 +44,12 @@ const MASTER_NAME_ZH: Array<[RegExp, string]> = [
   [/peter paul rubens/i, '彼得·保罗·鲁本斯'],
   [/francisco.*goya/i, '弗朗西斯科·戈雅'],
   [/titian|tiziano/i, '提香'],
+  [/sandro botticelli|botticelli/i, '桑德罗·波提切利'],
+  [/raphael|raffaello/i, '拉斐尔'],
+  [/diego vel[aá]zquez|vel[aá]zquez/i, '迭戈·委拉斯开兹'],
+  [/pieter bruegel/i, '彼得·勃鲁盖尔'],
+  [/gustav klimt/i, '古斯塔夫·克里姆特'],
+  [/john constable/i, '约翰·康斯特布尔'],
   [/nicolas poussin/i, '尼古拉·普桑'],
   [/jean-baptiste-camille corot/i, '让-巴蒂斯特-卡米耶·柯罗'],
   [/camille pissarro/i, '卡米耶·毕沙罗'],
@@ -53,6 +64,11 @@ const MASTER_NAME_ZH: Array<[RegExp, string]> = [
   [/katsushika hokusai/i, '葛饰北斋'],
   [/utagawa hiroshige/i, '歌川广重'],
   [/kitagawa utamaro/i, '喜多川歌麿'],
+  [/guo xi/i, '郭熙'],
+  [/zhao mengfu/i, '赵孟頫'],
+  [/ma yuan/i, '马远'],
+  [/xia gui/i, '夏圭'],
+  [/ni zan/i, '倪瓒'],
   [/shen zhou/i, '沈周'],
   [/wen zhengming/i, '文徵明'],
   [/qiu ying/i, '仇英'],
@@ -84,6 +100,8 @@ const DEPT_ZH_MAP: Record<string, string> = {
   'American Painting and Sculpture': '美洲绘画馆',
   'Indian and South East Asian Art': '南亚与东南亚艺术馆',
   'Islamic Art': '伊斯兰艺术馆',
+  'European Paintings': '大都会 · 欧洲绘画馆',
+  'Asian Art': '大都会 · 亚洲艺术馆',
   Prints: '经典版画馆',
   Drawings: '素描手稿馆',
 };
@@ -105,6 +123,11 @@ function stripHtml(raw: unknown): string {
     .trim();
 }
 
+function matchMasterZh(name: string): string {
+  const matched = MASTER_NAME_ZH.find(([regex]) => regex.test(name));
+  return matched ? matched[1] : '';
+}
+
 function parseArtistName(creators: unknown): { artistEn: string; artistZh: string } {
   if (!Array.isArray(creators) || creators.length === 0) {
     return { artistEn: 'Unknown Master', artistZh: '佚名大师' };
@@ -115,10 +138,9 @@ function parseArtistName(creators: unknown): { artistEn: string; artistZh: strin
     return { artistEn: 'Unknown Master', artistZh: '佚名大师' };
   }
   const cleanName = raw.replace(/\s*\([^)]*\)\s*$/, '').trim() || raw;
-  const matched = MASTER_NAME_ZH.find(([regex]) => regex.test(cleanName));
   return {
     artistEn: cleanName,
-    artistZh: matched ? matched[1] : '',
+    artistZh: matchMasterZh(cleanName),
   };
 }
 
@@ -167,6 +189,25 @@ interface CmaRecord {
     print?: CmaImageTier;
     full?: CmaImageTier;
   };
+}
+
+interface MetObject {
+  objectID: number;
+  accessionNumber?: string;
+  isPublicDomain?: boolean;
+  primaryImage?: string;
+  primaryImageSmall?: string;
+  department?: string;
+  title?: string;
+  culture?: string;
+  period?: string;
+  dynasty?: string;
+  artistDisplayName?: string;
+  artistDisplayBio?: string;
+  objectDate?: string;
+  medium?: string;
+  dimensions?: string;
+  creditLine?: string;
 }
 
 function transformCmaRecord(item: CmaRecord) {
@@ -225,6 +266,114 @@ function transformCmaRecord(item: CmaRecord) {
   };
 }
 
+function transformMetObject(item: MetObject) {
+  if (!item.isPublicDomain || !item.primaryImage) return null;
+
+  const title = (item.title || 'Untitled').trim();
+  const artistEn = (item.artistDisplayName || item.culture || 'Unknown Master').trim();
+  const artistZh = matchMasterZh(artistEn);
+  const dept = item.department || 'The Met Collection';
+  const deptZh = DEPT_ZH_MAP[dept] || '纽约大都会艺术博物馆';
+
+  const provenanceParts = [
+    item.dynasty || item.period || item.culture,
+    item.artistDisplayBio,
+    item.dimensions,
+    item.creditLine,
+  ].filter(Boolean);
+
+  const note =
+    provenanceParts.length > 0
+      ? `${provenanceParts.join(' · ')}。收录自纽约大都会艺术博物馆（The Metropolitan Museum of Art）CC0 开放数字馆藏，支持原始高清画幅微米级缩放检视。`
+      : '收录自纽约大都会艺术博物馆（The Metropolitan Museum of Art）CC0 开放数字馆藏，支持原始高清画幅微米级缩放检视。';
+
+  const slug = sanitizeFilename(title.toLowerCase()).replace(/\.+$/, '');
+
+  return {
+    id: `met-${item.objectID}`,
+    catalogNo: item.accessionNumber || `MET-${item.objectID}`,
+    titleZh: title,
+    titleEn: title,
+    isUntranslated: true,
+    artistEn,
+    artistZh,
+    year: item.objectDate || '年代待考',
+    collection: 'The Metropolitan Museum of Art',
+    collectionZh: deptZh,
+    department: dept,
+    medium: item.medium || 'Painting',
+    dimensionsPx: 'Open Access UHD Master',
+    width: 3600,
+    height: 3000,
+    losslessSize: 'Archival Master',
+    losslessFormat: 'Met Open Access Original',
+    printDimensionsCm: item.dimensions ? item.dimensions.slice(0, 42) : 'Museum Print Grade',
+    colors: [] as string[],
+    thumbnailUrl: item.primaryImageSmall || item.primaryImage,
+    imageUrl: item.primaryImage,
+    fullTiffUrl: item.primaryImage,
+    curatorialNote: note,
+    downloadFilename: `gemen-art-met-${slug || item.objectID}-2k.jpg`,
+    source: 'met' as const,
+  };
+}
+
+async function fetchMetArtworks(opts: {
+  q: string;
+  departmentId: string;
+  skip: number;
+  limit: number;
+}) {
+  const safeLimit = Math.max(1, Math.min(18, opts.limit));
+  const params = new URLSearchParams({
+    isPublicDomain: 'true',
+    hasImages: 'true',
+    q: opts.q || 'painting',
+    limit: String(safeLimit),
+    offset: String(opts.skip),
+  });
+  if (opts.departmentId && ALLOWED_MET_DEPTS.has(opts.departmentId)) {
+    params.set('departmentId', opts.departmentId);
+  }
+
+  const searchRes = await fetch(`${MET_SEARCH_BASE}?${params.toString()}`, {
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(7000),
+  });
+  if (!searchRes.ok) {
+    throw new Error(`Met search failed (${searchRes.status})`);
+  }
+
+  const searchData = (await searchRes.json()) as {
+    total?: number;
+    objectIDs?: number[] | null;
+  };
+  const ids = Array.isArray(searchData.objectIDs) ? searchData.objectIDs.slice(0, safeLimit) : [];
+
+  const settled = await Promise.allSettled(
+    ids.map(async (id) => {
+      const objRes = await fetch(`${MET_OBJECT_BASE}/${id}`, {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(5500),
+      });
+      if (!objRes.ok) return null;
+      const obj = (await objRes.json()) as MetObject;
+      return transformMetObject(obj);
+    })
+  );
+
+  const items = settled
+    .map((r) => (r.status === 'fulfilled' ? r.value : null))
+    .filter((item): item is NonNullable<typeof item> => item !== null);
+
+  return {
+    total: searchData.total ?? items.length,
+    skip: opts.skip,
+    limit: safeLimit,
+    items,
+  };
+}
+
 export default async function handler(req: VercelReq, res: VercelRes) {
   if (req.method && req.method !== 'GET') {
     res.status(405).json({ error: 'Method not allowed' });
@@ -232,11 +381,25 @@ export default async function handler(req: VercelReq, res: VercelRes) {
   }
 
   try {
+    const source = queryString(req.query.source).trim() || 'cma';
     const rawQ = queryString(req.query.q).trim().slice(0, 100);
     const rawType = queryString(req.query.type).trim() || 'Painting';
     const rawDept = queryString(req.query.department).trim();
+    const rawDeptId = queryString(req.query.departmentId).trim();
     const skip = Math.max(0, Math.min(10000, parseInt(queryString(req.query.skip) || '0', 10) || 0));
     const limit = Math.max(1, Math.min(48, parseInt(queryString(req.query.limit) || '24', 10) || 24));
+
+    if (source === 'met') {
+      const payload = await fetchMetArtworks({
+        q: rawQ,
+        departmentId: rawDeptId,
+        skip,
+        limit,
+      });
+      res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate=3600');
+      res.status(200).json(payload);
+      return;
+    }
 
     const params = new URLSearchParams({
       cc0: '1',
@@ -257,6 +420,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
 
     const upstream = await fetch(`${CMA_API_BASE}?${params.toString()}`, {
       headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(8000),
     });
 
     if (!upstream.ok) {

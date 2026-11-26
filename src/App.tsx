@@ -85,11 +85,11 @@ export default function App() {
     };
   }, []);
 
-  // Fetch open archive pages from our Express backend proxy
+  // Fetch open archive pages from our Express/Vercel backend proxy
   const fetchArchivePage = useCallback(
     async (catId: CollectionCategoryId, q: string, skip: number, append: boolean) => {
       const catDef = COLLECTION_CATEGORIES.find((c) => c.id === catId);
-      if (!catDef || (!catDef.apiType && !catDef.apiDepartment)) {
+      if (!catDef || !catDef.apiSource) {
         setIsLoading(false);
         setIsLoadingMore(false);
         setFetchError(null);
@@ -102,6 +102,8 @@ export default function App() {
       const controller = new AbortController();
       abortRef.current = controller;
 
+      const limit = catDef.pageSize ?? PAGE_SIZE;
+
       if (append) {
         setIsLoadingMore(true);
       } else {
@@ -111,11 +113,13 @@ export default function App() {
 
       try {
         const params = new URLSearchParams({
+          source: catDef.apiSource,
           skip: String(skip),
-          limit: String(PAGE_SIZE),
+          limit: String(limit),
         });
         if (catDef.apiType) params.set('type', catDef.apiType);
         if (catDef.apiDepartment) params.set('department', catDef.apiDepartment);
+        if (catDef.apiDepartmentId) params.set('departmentId', catDef.apiDepartmentId);
         if (q) params.set('q', q);
 
         const res = await fetch(`/api/artworks?${params.toString()}`, {
@@ -131,7 +135,7 @@ export default function App() {
         };
 
         setArchiveTotal(data.total);
-        setArchiveSkip(skip + PAGE_SIZE);
+        setArchiveSkip(skip + limit);
         setArchiveItems((prev) => {
           if (!append) return data.items;
           const seen = new Set(prev.map((a) => a.id));
@@ -141,7 +145,7 @@ export default function App() {
         setFetchError(null);
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return;
-        setFetchError('无法拉取开放馆藏列表，请稍后重试或切换至「首批策展精选」。');
+        setFetchError('无法拉取开放馆藏列表，请稍后重试或切换其他展厅。');
       } finally {
         if (!controller.signal.aborted) {
           setIsLoading(false);

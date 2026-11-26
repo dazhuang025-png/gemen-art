@@ -23,12 +23,14 @@ export interface Artwork {
   fullTiffUrl?: string;
   curatorialNote: string;
   downloadFilename: string;
-  source?: 'featured' | 'cma';
+  source?: 'featured' | 'cma' | 'met';
 }
 
 export type CollectionCategoryId =
   | 'all-paintings'
   | 'featured'
+  | 'met-european'
+  | 'met-asian'
   | 'european'
   | 'modern-european'
   | 'chinese'
@@ -40,8 +42,11 @@ export interface CollectionCategory {
   id: CollectionCategoryId;
   label: string;
   subtitle: string;
+  apiSource?: 'cma' | 'met';
   apiType?: 'Painting' | 'Print' | 'Drawing';
   apiDepartment?: string;
+  apiDepartmentId?: string;
+  pageSize?: number;
 }
 
 export const COLLECTION_CATEGORIES: CollectionCategory[] = [
@@ -49,7 +54,24 @@ export const COLLECTION_CATEGORIES: CollectionCategory[] = [
     id: 'all-paintings',
     label: '全部油画馆藏',
     subtitle: '含首批镇馆精选与克利夫兰艺术博物馆 3,964 幅 CC0 油画全库',
+    apiSource: 'cma',
     apiType: 'Painting',
+  },
+  {
+    id: 'met-european',
+    label: '大都会 · 欧洲油画',
+    subtitle: '纽约大都会艺术博物馆 2,668 幅 CC0 欧洲古典与印象派油画（The Met）',
+    apiSource: 'met',
+    apiDepartmentId: '11',
+    pageSize: 12,
+  },
+  {
+    id: 'met-asian',
+    label: '大都会 · 亚洲书画',
+    subtitle: '纽约大都会艺术博物馆 12,128 件 CC0 亚洲艺术与中国宋元明清书画、日本浮世绘',
+    apiSource: 'met',
+    apiDepartmentId: '6',
+    pageSize: 12,
   },
   {
     id: 'featured',
@@ -59,7 +81,8 @@ export const COLLECTION_CATEGORIES: CollectionCategory[] = [
   {
     id: 'european',
     label: '欧洲古典大师',
-    subtitle: '文艺复兴、巴洛克与洛可可油画真迹（European Painting）',
+    subtitle: '克利夫兰艺术博物馆文艺复兴、巴洛克与洛可可油画真迹',
+    apiSource: 'cma',
     apiType: 'Painting',
     apiDepartment: 'European Painting and Sculpture',
   },
@@ -67,6 +90,7 @@ export const COLLECTION_CATEGORIES: CollectionCategory[] = [
     id: 'modern-european',
     label: '印象派与现代',
     subtitle: '莫奈、梵高、雷诺阿、德加、毕加索等现当代欧洲绘画',
+    apiSource: 'cma',
     apiType: 'Painting',
     apiDepartment: 'Modern European Painting and Sculpture',
   },
@@ -74,6 +98,7 @@ export const COLLECTION_CATEGORIES: CollectionCategory[] = [
     id: 'chinese',
     label: '中国古画',
     subtitle: '宋元明清历代卷轴、山水与花鸟传世名迹',
+    apiSource: 'cma',
     apiType: 'Painting',
     apiDepartment: 'Chinese Art',
   },
@@ -81,6 +106,7 @@ export const COLLECTION_CATEGORIES: CollectionCategory[] = [
     id: 'japanese',
     label: '日本绘画',
     subtitle: '屏风、挂轴与江户时代经典绘画藏品',
+    apiSource: 'cma',
     apiType: 'Painting',
     apiDepartment: 'Japanese Art',
   },
@@ -88,6 +114,7 @@ export const COLLECTION_CATEGORIES: CollectionCategory[] = [
     id: 'prints',
     label: '古典版画库',
     subtitle: '超过 10,000 幅公有领域铜版画、木刻与浮世绘版画',
+    apiSource: 'cma',
     apiType: 'Print',
   },
   {

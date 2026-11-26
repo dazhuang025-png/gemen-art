@@ -365,7 +365,7 @@ export function GalleryView({
                       <span>正在调阅更多高清馆藏...</span>
                     </>
                   ) : (
-                    <span>加载更多馆藏 (+24)</span>
+                    <span>加载更多馆藏 (+{activeCategory.pageSize ?? 24})</span>
                   )}
                 </button>
               )}
