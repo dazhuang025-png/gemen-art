@@ -1,0 +1,6 @@
+{
+  "name": "GEMEN ART · 歌门艺术",
+  "description": "世界级公有领域高清数字美术馆 — Public Domain Masterpieces in Microscopic Detail",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

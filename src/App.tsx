@@ -1,0 +1,340 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
+import {
+  COLLECTION_CATEGORIES,
+  FEATURED_ARTWORKS,
+  type Artwork,
+  type CollectionCategoryId,
+} from './data/artworks';
+import { Navbar } from './components/Navbar';
+import { GalleryView } from './components/GalleryView';
+import { MicroscopicViewer } from './components/MicroscopicViewer';
+import { PatronageModal } from './components/PatronageModal';
+import { Toast, type ToastMessage } from './components/Toast';
+
+const SHORTLIST_STORAGE_KEY = 'gemen_art_shortlist_v1';
+const PAGE_SIZE = 24;
+
+function loadShortlist(): Artwork[] {
+  try {
+    const raw = window.localStorage.getItem(SHORTLIST_STORAGE_KEY);
+    if (!raw) return [...FEATURED_ARTWORKS];
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) return parsed as Artwork[];
+  } catch {
+    // Ignore storage errors
+  }
+  return [...FEATURED_ARTWORKS];
+}
+
+export default function App() {
+  const [category, setCategory] = useState<CollectionCategoryId>('all-paintings');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+
+  const [archiveItems, setArchiveItems] = useState<Artwork[]>([]);
+  const [archiveTotal, setArchiveTotal] = useState<number>(3964);
+  const [archiveSkip, setArchiveSkip] = useState<number>(0);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLoadingMore, setIsLoadingMore] = useState<boolean>(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+  const [retryCounter, setRetryCounter] = useState<number>(0);
+
+  const [shortlist, setShortlist] = useState<Artwork[]>(() => loadShortlist());
+  const [selectedArtwork, setSelectedArtwork] = useState<Artwork | null>(null);
+  const [patronageArtwork, setPatronageArtwork] = useState<Artwork | null>(null);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+
+  const toastTimerRef = useRef<number | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const shortlistIds = useMemo(() => new Set(shortlist.map((item) => item.id)), [shortlist]);
+
+  // Persist curated shortlist to localStorage
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SHORTLIST_STORAGE_KEY, JSON.stringify(shortlist));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [shortlist]);
+
+  // Debounce search input
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(searchQuery.trim());
+    }, 380);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
+
+  const showToast = useCallback((text: string, swatchColor?: string) => {
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    setToast({ id: Date.now(), text, swatchColor });
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+    }, 2400);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Fetch open archive pages from our Express backend proxy
+  const fetchArchivePage = useCallback(
+    async (catId: CollectionCategoryId, q: string, skip: number, append: boolean) => {
+      const catDef = COLLECTION_CATEGORIES.find((c) => c.id === catId);
+      if (!catDef || (!catDef.apiType && !catDef.apiDepartment)) {
+        setIsLoading(false);
+        setIsLoadingMore(false);
+        setFetchError(null);
+        return;
+      }
+
+      if (abortRef.current) {
+        abortRef.current.abort();
+      }
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      if (append) {
+        setIsLoadingMore(true);
+      } else {
+        setIsLoading(true);
+        setFetchError(null);
+      }
+
+      try {
+        const params = new URLSearchParams({
+          skip: String(skip),
+          limit: String(PAGE_SIZE),
+        });
+        if (catDef.apiType) params.set('type', catDef.apiType);
+        if (catDef.apiDepartment) params.set('department', catDef.apiDepartment);
+        if (q) params.set('q', q);
+
+        const res = await fetch(`/api/artworks?${params.toString()}`, {
+          signal: controller.signal,
+        });
+        if (!res.ok) {
+          throw new Error(`服务器响应异常 (${res.status})`);
+        }
+        const data = (await res.json()) as {
+          total: number;
+          skip: number;
+          items: Artwork[];
+        };
+
+        setArchiveTotal(data.total);
+        setArchiveSkip(skip + PAGE_SIZE);
+        setArchiveItems((prev) => {
+          if (!append) return data.items;
+          const seen = new Set(prev.map((a) => a.id));
+          const fresh = data.items.filter((a) => !seen.has(a.id));
+          return [...prev, ...fresh];
+        });
+        setFetchError(null);
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        setFetchError('无法拉取开放馆藏列表，请稍后重试或切换至「首批策展精选」。');
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+          setIsLoadingMore(false);
+        }
+      }
+    },
+    []
+  );
+
+  // Trigger initial load whenever category or debounced search changes
+  useEffect(() => {
+    if (category === 'featured' || category === 'shortlist') {
+      setIsLoading(false);
+      setIsLoadingMore(false);
+      setFetchError(null);
+      return;
+    }
+    setArchiveItems([]);
+    setArchiveSkip(0);
+    fetchArchivePage(category, debouncedQuery, 0, false);
+  }, [category, debouncedQuery, retryCounter, fetchArchivePage]);
+
+  // Compute displayed artworks and total count cleanly per category
+  const { displayedArtworks, displayedTotal, hasMore } = useMemo(() => {
+    const qLower = debouncedQuery.toLowerCase();
+
+    if (category === 'featured') {
+      const filtered = qLower
+        ? FEATURED_ARTWORKS.filter(
+            (a) =>
+              a.titleZh.toLowerCase().includes(qLower) ||
+              a.titleEn.toLowerCase().includes(qLower) ||
+              a.artistEn.toLowerCase().includes(qLower) ||
+              a.artistZh.toLowerCase().includes(qLower)
+          )
+        : FEATURED_ARTWORKS;
+      return {
+        displayedArtworks: filtered,
+        displayedTotal: filtered.length,
+        hasMore: false,
+      };
+    }
+
+    if (category === 'shortlist') {
+      return {
+        displayedArtworks: shortlist,
+        displayedTotal: shortlist.length,
+        hasMore: false,
+      };
+    }
+
+    // For "all-paintings" with no search filter, lead with our 5 flagship curated masterpieces
+    if (category === 'all-paintings' && !qLower) {
+      const combined = [...FEATURED_ARTWORKS, ...archiveItems];
+      return {
+        displayedArtworks: combined,
+        displayedTotal: archiveTotal + FEATURED_ARTWORKS.length,
+        hasMore: archiveSkip < archiveTotal,
+      };
+    }
+
+    return {
+      displayedArtworks: archiveItems,
+      displayedTotal: archiveTotal,
+      hasMore: archiveSkip < archiveTotal,
+    };
+  }, [category, debouncedQuery, shortlist, archiveItems, archiveTotal, archiveSkip]);
+
+  // Lock body scroll when full-screen viewer or modal is open
+  useEffect(() => {
+    if (selectedArtwork || patronageArtwork) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [selectedArtwork, patronageArtwork]);
+
+  const handleGoHome = useCallback(() => {
+    setPatronageArtwork(null);
+    setSelectedArtwork(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const handleToggleShortlist = useCallback(
+    (artwork: Artwork) => {
+      setShortlist((prev) => {
+        const exists = prev.some((item) => item.id === artwork.id);
+        if (exists) {
+          showToast(`已从策展选单移出《${artwork.titleZh}》`);
+          return prev.filter((item) => item.id !== artwork.id);
+        }
+        showToast(`已纳入我的策展选单《${artwork.titleZh}》`);
+        return [artwork, ...prev];
+      });
+    },
+    [showToast]
+  );
+
+  const handleExportShortlist = useCallback(() => {
+    const payload = JSON.stringify(
+      {
+        museum: 'GEMEN ART · 歌门艺术',
+        exportedAt: new Date().toISOString(),
+        count: shortlist.length,
+        works: shortlist.map((w) => ({
+          id: w.id,
+          catalogNo: w.catalogNo,
+          titleZh: w.titleZh,
+          titleEn: w.titleEn,
+          artistEn: w.artistEn,
+          artistZh: w.artistZh,
+          year: w.year,
+          collection: w.collection,
+          dimensionsPx: w.dimensionsPx,
+          imageUrl: w.imageUrl,
+          fullTiffUrl: w.fullTiffUrl || '',
+        })),
+      },
+      null,
+      2
+    );
+    const blob = new Blob([payload], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `gemen-art-curated-shortlist-${shortlist.length}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+    showToast(`已导出 ${shortlist.length} 件策展选单 JSON`);
+  }, [shortlist, showToast]);
+
+  const handleLoadMore = useCallback(() => {
+    if (isLoadingMore || !hasMore) return;
+    fetchArchivePage(category, debouncedQuery, archiveSkip, true);
+  }, [isLoadingMore, hasMore, fetchArchivePage, category, debouncedQuery, archiveSkip]);
+
+  return (
+    <div className="min-h-screen bg-[#0B0B0C] text-[#F4F4F0] font-sans">
+      <Navbar onGoHome={handleGoHome} />
+
+      <GalleryView
+        artworks={displayedArtworks}
+        totalCount={displayedTotal}
+        category={category}
+        searchQuery={searchQuery}
+        isLoading={isLoading}
+        isLoadingMore={isLoadingMore}
+        hasMore={hasMore}
+        error={fetchError}
+        shortlistIds={shortlistIds}
+        shortlistCount={shortlist.length}
+        onCategoryChange={(cat) => {
+          setCategory(cat);
+          if (cat === 'shortlist') setSearchQuery('');
+        }}
+        onSearchChange={setSearchQuery}
+        onLoadMore={handleLoadMore}
+        onRetry={() => setRetryCounter((c) => c + 1)}
+        onSelectArtwork={(artwork) => setSelectedArtwork(artwork)}
+        onToggleShortlist={handleToggleShortlist}
+        onExportShortlist={handleExportShortlist}
+      />
+
+      <AnimatePresence>
+        {selectedArtwork && (
+          <MicroscopicViewer
+            key="microscopic-viewer"
+            artwork={selectedArtwork}
+            artworks={displayedArtworks.length > 0 ? displayedArtworks : [selectedArtwork]}
+            isModalOpen={Boolean(patronageArtwork)}
+            isShortlisted={shortlistIds.has(selectedArtwork.id)}
+            onBack={() => setSelectedArtwork(null)}
+            onSelectArtwork={(artwork) => setSelectedArtwork(artwork)}
+            onOpenPatronage={(artwork) => setPatronageArtwork(artwork)}
+            onToggleShortlist={handleToggleShortlist}
+            onNotify={showToast}
+          />
+        )}
+      </AnimatePresence>
+
+      <PatronageModal
+        artwork={patronageArtwork}
+        onClose={() => setPatronageArtwork(null)}
+        onNotify={(msg) => showToast(msg)}
+      />
+
+      <Toast toast={toast} />
+    </div>
+  );
+}
