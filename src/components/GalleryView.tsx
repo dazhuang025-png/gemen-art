@@ -1,15 +1,26 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
-import { Bookmark, Download, Loader2, Search, X } from 'lucide-react';
+import { Award, Bookmark, Download, Loader2, Search, X } from 'lucide-react';
 import {
   COLLECTION_CATEGORIES,
+  GLOBAL_OVERVIEW_INTRO,
+  MUSEUM_GROUPS,
+  SPECIAL_VIEW_INTROS,
   type Artwork,
   type CollectionCategoryId,
 } from '../data/artworks';
+import {
+  formatArtistDisplay,
+  formatDateZh,
+  formatMediumZh,
+} from '../utils/artDictionary';
 
 interface GalleryViewProps {
   artworks: Artwork[];
   totalCount: number;
+  aggregateCatalogTotal: number;
+  connectedMuseumCount: number;
+  isOverviewMode: boolean;
   category: CollectionCategoryId;
   searchQuery: string;
   isLoading: boolean;
@@ -44,9 +55,14 @@ function ArtworkFrame({
 }: ArtworkFrameProps) {
   const [hasError, setHasError] = useState(false);
 
-  const displayTitle = artwork.titleZh;
-  const displaySubtitle = artwork.isUntranslated ? artwork.collectionZh : artwork.titleEn;
-  const displayArtistShort = artwork.artistZh || artwork.artistEn;
+  const isCuratedBilingual = Boolean(artwork.curatedTitleZh || artwork.curatorialIntroZh);
+  const displayTitle = artwork.curatedTitleZh || artwork.titleZh;
+  const displaySubtitle = isCuratedBilingual
+    ? artwork.titleEn
+    : artwork.collectionZh;
+  const artistDisplay = formatArtistDisplay(artwork.artistEn, artwork.artistZh);
+  const dateDisplay = formatDateZh(artwork.year);
+  const mediumDisplay = formatMediumZh(artwork.medium);
 
   return (
     <motion.article
@@ -70,7 +86,7 @@ function ArtworkFrame({
           {!hasError ? (
             <img
               src={artwork.thumbnailUrl || artwork.imageUrl}
-              alt={`${displayTitle} — ${artwork.artistEn}, ${artwork.year}`}
+              alt={`${displayTitle} — ${artistDisplay.primary}, ${dateDisplay}`}
               referrerPolicy="no-referrer"
               loading={index < 6 ? 'eager' : 'lazy'}
               onError={() => setHasError(true)}
@@ -84,7 +100,7 @@ function ArtworkFrame({
               }}
             >
               <p className="font-serif text-base text-[#F4F4F0]">{displayTitle}</p>
-              <p className="text-xs text-[#8E8E93] mt-1.5">{artwork.artistEn}</p>
+              <p className="text-xs text-[#8E8E93] mt-1.5">{artistDisplay.compact}</p>
               <p className="text-[11px] text-[#8E8E93] mt-4">点击进入高清缩放画布重试加载</p>
             </div>
           )}
@@ -96,16 +112,24 @@ function ArtworkFrame({
                 {displayTitle}
               </h2>
               <span className="text-[11px] text-[#C5A059] tabular-nums whitespace-nowrap shrink-0">
-                {artwork.dimensionsPx}
+                {artwork.curatorialWing || mediumDisplay.primary}
               </span>
             </div>
             <p className="font-serif italic text-xs text-[#8E8E93] mt-0.5 truncate">
               {displaySubtitle}
             </p>
-            <div className="flex items-center gap-2 text-[11px] text-[#8E8E93] mt-2.5 pt-2.5 border-t border-[#262629]">
-              <span className="truncate">{artwork.artistEn}</span>
-              <span aria-hidden="true">·</span>
-              <span className="tabular-nums shrink-0">{artwork.year}</span>
+            {artwork.curatorialIntroZh && (
+              <p className="text-[11px] text-[#8E8E93]/90 mt-2 line-clamp-2 leading-relaxed">
+                {artwork.curatorialIntroZh}
+              </p>
+            )}
+            <div className="flex items-center justify-between gap-2 text-[11px] text-[#8E8E93] mt-2.5 pt-2.5 border-t border-[#262629]">
+              <span className="truncate">
+                {artistDisplay.secondary
+                  ? `${artistDisplay.secondary} · ${artistDisplay.primary}`
+                  : artistDisplay.primary}
+              </span>
+              <span className="tabular-nums shrink-0">{dateDisplay}</span>
             </div>
           </div>
         </button>
@@ -147,8 +171,8 @@ function ArtworkFrame({
             {displayTitle}
           </span>
         </div>
-        <span className="text-xs text-[#8E8E93] whitespace-nowrap shrink-0 max-w-[45%] truncate tabular-nums">
-          {displayArtistShort} · {artwork.year}
+        <span className="text-xs text-[#8E8E93] whitespace-nowrap shrink-0 max-w-[46%] truncate tabular-nums">
+          {artistDisplay.compact} · {dateDisplay}
         </span>
       </button>
     </motion.article>
@@ -158,6 +182,9 @@ function ArtworkFrame({
 export function GalleryView({
   artworks,
   totalCount,
+  aggregateCatalogTotal,
+  connectedMuseumCount,
+  isOverviewMode,
   category,
   searchQuery,
   isLoading,
@@ -176,107 +203,195 @@ export function GalleryView({
 }: GalleryViewProps) {
   const activeCategory =
     COLLECTION_CATEGORIES.find((c) => c.id === category) || COLLECTION_CATEGORIES[0];
+  const activeScope = activeCategory.museumGroup;
+  const activeMuseumMeta = MUSEUM_GROUPS.find((m) => m.id === activeScope);
+  const subCategories = COLLECTION_CATEGORIES.filter(
+    (c) => c.museumGroup === activeScope
+  );
+
+  // Dynamic Hero subtitle: global 5-museum overview by default; switches with selected museum/wing or special view
+  const heroSubtitle = (() => {
+    if (isOverviewMode && category === 'all-paintings') {
+      return GLOBAL_OVERVIEW_INTRO;
+    }
+    if (activeScope === 'featured') return SPECIAL_VIEW_INTROS.featured;
+    if (activeScope === 'shortlist') return SPECIAL_VIEW_INTROS.shortlist;
+    if (activeMuseumMeta && category === activeMuseumMeta.defaultCategory) {
+      return activeMuseumMeta.overviewIntro;
+    }
+    return activeCategory.subtitle;
+  })();
+
+  const isFeaturedActive = category === 'featured';
+  const isShortlistActive = category === 'shortlist';
 
   return (
     <main className="max-w-[1440px] mx-auto px-6 md:px-12 pb-24">
       {/* Curatorial Exhibition Intro */}
       <section className="pt-12 pb-8 md:pt-16 md:pb-10 border-b border-[#262629]">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-          <div className="max-w-2xl">
+        <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-6">
+          <div className="max-w-3xl">
             <p className="text-xs tracking-[0.14em] text-[#C5A059] uppercase">
               Global Open Access Collection · 全球公有领域开放馆藏
             </p>
-            <h1 className="font-serif text-3xl md:text-[40px] leading-[1.2] text-[#F4F4F0] mt-3 [text-wrap:balance]">
-              以微米级凝视，重逢人类艺术史的笔触与微光
+            <h1 className="font-serif text-[26px] sm:text-3xl md:text-[38px] leading-[1.24] text-[#F4F4F0] mt-3">
+              <span className="block">以微米级凝视，</span>
+              <span className="block">重逢人类艺术史的笔触与微光</span>
             </h1>
-            <p className="text-xs text-[#8E8E93] mt-3 leading-relaxed">
-              {activeCategory.subtitle}
+            <p className="text-xs text-[#8E8E93] mt-3.5 leading-relaxed max-w-2xl">
+              {heroSubtitle}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#8E8E93] tabular-nums shrink-0">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-[#8E8E93] tabular-nums shrink-0">
             <span>
-              当前馆藏 {totalCount.toLocaleString()} 件
+              当前展厅 {totalCount.toLocaleString()} 件
             </span>
             <span aria-hidden="true">·</span>
-            <span>CC0 公有领域</span>
+            <span>{connectedMuseumCount} 大世界级美术馆直连</span>
             <span aria-hidden="true">·</span>
-            <span>支持微米级缩放与策展甄选</span>
+            <span>累计公开馆藏 {aggregateCatalogTotal.toLocaleString()}+ 件</span>
+            <span aria-hidden="true">·</span>
+            <span>CC0 公有领域</span>
           </div>
         </div>
       </section>
 
-      {/* Curatorial Filter Tabs & Minimalist Search Bar */}
-      <section
-        aria-label="馆藏分类与检索"
-        className="border-b border-[#262629] flex flex-col lg:flex-row lg:items-center justify-between gap-4"
-      >
-        <div
-          className="flex items-center gap-6 overflow-x-auto py-0.5 -mb-px"
-          role="tablist"
-          aria-label="馆藏展厅分类"
-        >
-          {COLLECTION_CATEGORIES.map((item) => {
-            const isActive = item.id === category;
-            const label =
-              item.id === 'shortlist'
-                ? `${item.label} (${shortlistCount})`
-                : item.label;
+      {/* 2-Tier Architectural Museum Navigation & Independent Curatorial Utility Bar */}
+      <section aria-label="五大美术馆与策展检索" className="border-b border-[#262629]">
+        {/* Row 1: Five Museums Main Tabs (Left) + Search & Independent Curatorial Entries (Right) */}
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+          <div
+            className="flex items-center gap-7 md:gap-8 overflow-x-auto py-0.5 -mb-px"
+            role="tablist"
+            aria-label="五大世界级美术馆"
+          >
+            {MUSEUM_GROUPS.map((group) => {
+              const isActive = group.id === activeScope;
+              return (
+                <button
+                  key={group.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => onCategoryChange(group.defaultCategory)}
+                  className={`py-4 text-xs tracking-[0.06em] border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    isActive
+                      ? 'border-[#C5A059] text-[#F4F4F0] font-medium'
+                      : 'border-transparent text-[#8E8E93] hover:text-[#F4F4F0]'
+                  }`}
+                >
+                  {group.label}
+                </button>
+              );
+            })}
+          </div>
 
-            return (
+          {/* Right Side: Search Input + Independent Curatorial Entries (镇馆精选 & 我的策展选单) */}
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 sm:gap-4 pb-3.5 xl:pb-0 xl:py-2.5 shrink-0">
+            {isShortlistActive && shortlistCount > 0 ? (
               <button
-                key={item.id}
                 type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => onCategoryChange(item.id)}
-                className={`py-4 text-xs tracking-[0.04em] border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  isActive
-                    ? 'border-[#C5A059] text-[#F4F4F0] font-medium'
-                    : 'border-transparent text-[#8E8E93] hover:text-[#F4F4F0]'
+                onClick={onExportShortlist}
+                className="h-9 px-3.5 border border-[#C5A059] text-[#C5A059] hover:bg-[#C5A059] hover:text-[#0B0B0C] text-xs tracking-[0.04em] rounded-none transition-colors flex items-center gap-2 whitespace-nowrap cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" strokeWidth={1.5} />
+                <span>导出选单 JSON</span>
+              </button>
+            ) : (
+              <div className="relative flex items-center w-full sm:w-60 lg:w-64 border-b border-[#262629] focus-within:border-[#C5A059] transition-colors">
+                <Search className="w-3.5 h-3.5 text-[#8E8E93] shrink-0" strokeWidth={1.5} />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => onSearchChange(e.target.value)}
+                  placeholder="检索大师或画名（Monet、Rembrandt...）"
+                  aria-label="检索馆藏作品"
+                  className="w-full bg-transparent px-2.5 py-2 text-xs text-[#F4F4F0] placeholder:text-[#8E8E93]/70 focus:outline-none"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => onSearchChange('')}
+                    className="p-1 text-[#8E8E93] hover:text-[#F4F4F0] cursor-pointer"
+                    aria-label="清除搜索关键词"
+                  >
+                    <X className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  </button>
+                )}
+              </div>
+            )}
+
+            <span className="hidden sm:block h-4 w-px bg-[#262629] shrink-0" aria-hidden="true" />
+
+            {/* Independent Curatorial Entries separated from the 5-museum nav */}
+            <div className="flex items-center gap-2 shrink-0" aria-label="策展功能入口">
+              <button
+                type="button"
+                onClick={() => onCategoryChange('featured')}
+                aria-pressed={isFeaturedActive}
+                className={`h-9 px-3 border rounded-none text-xs tracking-[0.04em] transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                  isFeaturedActive
+                    ? 'border-[#C5A059] bg-[#141416] text-[#C5A059]'
+                    : 'border-[#262629] bg-transparent text-[#8E8E93] hover:border-[#3E3E44] hover:text-[#F4F4F0]'
                 }`}
               >
-                {label}
+                <Award className="w-3.5 h-3.5" strokeWidth={1.5} />
+                <span>镇馆精选</span>
               </button>
-            );
-          })}
+
+              <button
+                type="button"
+                onClick={() => onCategoryChange('shortlist')}
+                aria-pressed={isShortlistActive}
+                className={`h-9 px-3 border rounded-none text-xs tracking-[0.04em] transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer tabular-nums ${
+                  isShortlistActive
+                    ? 'border-[#C5A059] bg-[#141416] text-[#C5A059]'
+                    : 'border-[#262629] bg-transparent text-[#8E8E93] hover:border-[#3E3E44] hover:text-[#F4F4F0]'
+                }`}
+              >
+                <Bookmark
+                  className="w-3.5 h-3.5"
+                  strokeWidth={1.5}
+                  fill={isShortlistActive ? 'currentColor' : 'none'}
+                />
+                <span>我的策展选单 ({shortlistCount})</span>
+              </button>
+            </div>
+          </div>
         </div>
 
-        {/* Search Input */}
-        <div className="flex items-center gap-3 pb-3 lg:pb-0 lg:py-2.5 shrink-0">
-          {category === 'shortlist' && shortlistCount > 0 ? (
-            <button
-              type="button"
-              onClick={onExportShortlist}
-              className="h-9 px-4 border border-[#C5A059] text-[#C5A059] hover:bg-[#C5A059] hover:text-[#0B0B0C] text-xs tracking-[0.04em] rounded-none transition-colors flex items-center gap-2 whitespace-nowrap cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" strokeWidth={1.5} />
-              <span>导出策展选单 JSON</span>
-            </button>
-          ) : (
-            <div className="relative flex items-center w-full lg:w-72 border-b border-[#262629] focus-within:border-[#C5A059] transition-colors">
-              <Search className="w-3.5 h-3.5 text-[#8E8E93] shrink-0" strokeWidth={1.5} />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => onSearchChange(e.target.value)}
-                placeholder="检索大师或画名（Monet、Rembrandt...）"
-                aria-label="检索馆藏作品"
-                className="w-full bg-transparent px-2.5 py-2 text-xs text-[#F4F4F0] placeholder:text-[#8E8E93]/70 focus:outline-none"
-              />
-              {searchQuery && (
+        {/* Row 2: Quiet Department Sub-Navigation (shown when an active museum has multiple wings) */}
+        {subCategories.length > 1 && (
+          <div
+            className="flex items-center gap-6 overflow-x-auto border-t border-[#262629]/70 py-3"
+            role="tablist"
+            aria-label="馆内细分展厅"
+          >
+            <span className="text-[11px] tracking-[0.1em] text-[#8E8E93]/70 uppercase whitespace-nowrap shrink-0">
+              展厅分区
+            </span>
+            {subCategories.map((sub) => {
+              const isSubActive = sub.id === category;
+              return (
                 <button
+                  key={sub.id}
                   type="button"
-                  onClick={() => onSearchChange('')}
-                  className="p-1 text-[#8E8E93] hover:text-[#F4F4F0] cursor-pointer"
-                  aria-label="清除搜索关键词"
+                  role="tab"
+                  aria-selected={isSubActive}
+                  onClick={() => onCategoryChange(sub.id)}
+                  className={`text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    isSubActive
+                      ? 'text-[#C5A059] font-medium'
+                      : 'text-[#8E8E93] hover:text-[#F4F4F0]'
+                  }`}
                 >
-                  <X className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  {sub.label}
                 </button>
-              )}
-            </div>
-          )}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {/* Gallery Grid / Loading / Empty / Error States */}
@@ -317,8 +432,8 @@ export function GalleryView({
             </p>
             <p className="text-xs text-[#8E8E93] mt-2 max-w-md mx-auto leading-relaxed">
               {category === 'shortlist'
-                ? '浏览全部油画、欧洲古典大师、中国古画或印象派展厅时，点击任意画作右上角的书签按钮即可将其收入您的专属策展选单。'
-                : '可尝试使用英文大师姓名检索（如 Monet、Van Gogh、Rembrandt、Turner、Hokusai、Song），或切换回全部油画馆藏。'}
+                ? '浏览五大美术馆展厅时，点击任意画作右上角的书签按钮即可将其收入您的专属策展选单。'
+                : '可尝试使用英文大师姓名检索（如 Monet、Van Gogh、Rembrandt、Turner、Hokusai），或切换回全部油画馆藏。'}
             </p>
             <button
               type="button"
@@ -380,7 +495,7 @@ export function GalleryView({
           GEMEN ART · 歌门艺术数字美术馆
         </div>
         <p>
-          Open Access Archive powered by CC0 Public Domain Collections · 点击任意画作开启微米级无极缩放检视
+          Open Access Archive powered by {connectedMuseumCount} World Museums (CC0) · 点击任意画作开启微米级无极缩放检视
         </p>
       </footer>
     </main>

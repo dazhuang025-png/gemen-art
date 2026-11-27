@@ -3,8 +3,10 @@ import { AnimatePresence } from 'motion/react';
 import {
   COLLECTION_CATEGORIES,
   FEATURED_ARTWORKS,
+  MUSEUM_GROUPS,
   type Artwork,
   type CollectionCategoryId,
+  type MuseumGroupId,
 } from './data/artworks';
 import { Navbar } from './components/Navbar';
 import { GalleryView } from './components/GalleryView';
@@ -27,14 +29,28 @@ function loadShortlist(): Artwork[] {
   return [...FEATURED_ARTWORKS];
 }
 
+function createInitialMuseumTotals(): Record<MuseumGroupId, number> {
+  return MUSEUM_GROUPS.reduce(
+    (acc, group) => {
+      acc[group.id] = group.baselineTotal;
+      return acc;
+    },
+    {} as Record<MuseumGroupId, number>
+  );
+}
+
 export default function App() {
   const [category, setCategory] = useState<CollectionCategoryId>('all-paintings');
+  const [isOverviewMode, setIsOverviewMode] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
 
   const [archiveItems, setArchiveItems] = useState<Artwork[]>([]);
-  const [archiveTotal, setArchiveTotal] = useState<number>(3964);
+  const [archiveTotal, setArchiveTotal] = useState<number>(0);
   const [archiveSkip, setArchiveSkip] = useState<number>(0);
+  const [museumTotals, setMuseumTotals] = useState<Record<MuseumGroupId, number>>(
+    createInitialMuseumTotals
+  );
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isLoadingMore, setIsLoadingMore] = useState<boolean>(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
@@ -49,6 +65,11 @@ export default function App() {
   const abortRef = useRef<AbortController | null>(null);
 
   const shortlistIds = useMemo(() => new Set(shortlist.map((item) => item.id)), [shortlist]);
+
+  const aggregateCatalogTotal = useMemo(
+    () => Object.values(museumTotals).reduce((sum, count) => sum + count, 0),
+    [museumTotals]
+  );
 
   // Persist curated shortlist to localStorage
   useEffect(() => {
@@ -142,6 +163,27 @@ export default function App() {
           const fresh = data.items.filter((a) => !seen.has(a.id));
           return [...prev, ...fresh];
         });
+
+        // Dynamically enrich museum catalog counts from live unfiltered responses
+        if (
+          !q &&
+          data.total > 0 &&
+          catDef.apiSource !== 'european-masters' &&
+          catDef.apiSource !== 'classic-prints' &&
+          (catDef.museumGroup === 'cma' ||
+            catDef.museumGroup === 'met' ||
+            catDef.museumGroup === 'smk' ||
+            catDef.museumGroup === 'vam' ||
+            catDef.museumGroup === 'rijks')
+        ) {
+          const museumKey = catDef.museumGroup;
+          setMuseumTotals((prev) => {
+            const nextVal = Math.max(prev[museumKey], data.total);
+            if (nextVal === prev[museumKey]) return prev;
+            return { ...prev, [museumKey]: nextVal };
+          });
+        }
+
         setFetchError(null);
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return;
@@ -177,7 +219,7 @@ export default function App() {
       const filtered = qLower
         ? FEATURED_ARTWORKS.filter(
             (a) =>
-              a.titleZh.toLowerCase().includes(qLower) ||
+              (a.curatedTitleZh || a.titleZh).toLowerCase().includes(qLower) ||
               a.titleEn.toLowerCase().includes(qLower) ||
               a.artistEn.toLowerCase().includes(qLower) ||
               a.artistZh.toLowerCase().includes(qLower)
@@ -203,7 +245,7 @@ export default function App() {
       const combined = [...FEATURED_ARTWORKS, ...archiveItems];
       return {
         displayedArtworks: combined,
-        displayedTotal: archiveTotal + FEATURED_ARTWORKS.length,
+        displayedTotal: archiveTotal > 0 ? archiveTotal + FEATURED_ARTWORKS.length : combined.length,
         hasMore: archiveSkip < archiveTotal,
       };
     }
@@ -230,18 +272,28 @@ export default function App() {
   const handleGoHome = useCallback(() => {
     setPatronageArtwork(null);
     setSelectedArtwork(null);
+    setSearchQuery('');
+    setCategory('all-paintings');
+    setIsOverviewMode(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const handleCategoryChange = useCallback((cat: CollectionCategoryId) => {
+    setCategory(cat);
+    setIsOverviewMode(false);
+    if (cat === 'shortlist') setSearchQuery('');
   }, []);
 
   const handleToggleShortlist = useCallback(
     (artwork: Artwork) => {
+      const labelTitle = artwork.curatedTitleZh || artwork.titleZh;
       setShortlist((prev) => {
         const exists = prev.some((item) => item.id === artwork.id);
         if (exists) {
-          showToast(`已从策展选单移出《${artwork.titleZh}》`);
+          showToast(`已从策展选单移出《${labelTitle}》`);
           return prev.filter((item) => item.id !== artwork.id);
         }
-        showToast(`已纳入我的策展选单《${artwork.titleZh}》`);
+        showToast(`已纳入我的策展选单《${labelTitle}》`);
         return [artwork, ...prev];
       });
     },
@@ -257,7 +309,7 @@ export default function App() {
         works: shortlist.map((w) => ({
           id: w.id,
           catalogNo: w.catalogNo,
-          titleZh: w.titleZh,
+          titleZh: w.curatedTitleZh || w.titleZh,
           titleEn: w.titleEn,
           artistEn: w.artistEn,
           artistZh: w.artistZh,
@@ -295,6 +347,9 @@ export default function App() {
       <GalleryView
         artworks={displayedArtworks}
         totalCount={displayedTotal}
+        aggregateCatalogTotal={aggregateCatalogTotal}
+        connectedMuseumCount={MUSEUM_GROUPS.length}
+        isOverviewMode={isOverviewMode}
         category={category}
         searchQuery={searchQuery}
         isLoading={isLoading}
@@ -303,10 +358,7 @@ export default function App() {
         error={fetchError}
         shortlistIds={shortlistIds}
         shortlistCount={shortlist.length}
-        onCategoryChange={(cat) => {
-          setCategory(cat);
-          if (cat === 'shortlist') setSearchQuery('');
-        }}
+        onCategoryChange={handleCategoryChange}
         onSearchChange={setSearchQuery}
         onLoadMore={handleLoadMore}
         onRetry={() => setRetryCounter((c) => c + 1)}

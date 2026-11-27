@@ -15,6 +15,11 @@ const ALLOWED_IMAGE_HOSTS = new Set([
   'openaccess-cdn.clevelandart.org',
   'upload.wikimedia.org',
   'images.metmuseum.org',
+  'iip-thumb.smk.dk',
+  'iip.smk.dk',
+  'api.smk.dk',
+  'framemark.vam.ac.uk',
+  'iiif.micr.io',
 ]);
 
 function queryString(val: string | string[] | undefined): string {

@@ -7,7 +7,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Languages,
   Layers,
+  Loader2,
   Maximize2,
   Minimize2,
   Minus,
@@ -18,6 +20,12 @@ import {
 } from 'lucide-react';
 import type { Artwork } from '../data/artworks';
 import { extractDominantColors } from '../utils/extractPalette';
+import {
+  formatArtistDisplay,
+  formatDateZh,
+  formatMediumZh,
+  hasLongEnglishPassage,
+} from '../utils/artDictionary';
 
 interface MicroscopicViewerProps {
   artwork: Artwork;
@@ -57,12 +65,40 @@ export function MicroscopicViewer({
   const [dominantColors, setDominantColors] = useState<string[]>(artwork.colors);
   const [isExtractingColors, setIsExtractingColors] = useState(false);
 
+  // On-demand translation state (never auto-loaded)
+  const [translationsCache, setTranslationsCache] = useState<Record<string, string>>({});
+  const [isTranslationExpanded, setIsTranslationExpanded] = useState(false);
+  const [isTranslating, setIsTranslating] = useState(false);
+  const [translateError, setTranslateError] = useState<string | null>(null);
+
   const currentIndex = Math.max(
     0,
     artworks.findIndex((item) => item.id === artwork.id)
   );
   const prevArtwork = artworks[(currentIndex - 1 + artworks.length) % artworks.length] || artwork;
   const nextArtwork = artworks[(currentIndex + 1) % artworks.length] || artwork;
+
+  const displayTitle = artwork.curatedTitleZh || artwork.titleZh;
+  const showEnglishSubtitle =
+    Boolean(artwork.titleEn) &&
+    artwork.titleEn.trim().toLowerCase() !== displayTitle.trim().toLowerCase();
+  const artistDisplay = formatArtistDisplay(artwork.artistEn, artwork.artistZh);
+  const mediumDisplay = formatMediumZh(artwork.medium);
+  const dateDisplay = formatDateZh(artwork.year);
+
+  const hasStructuredBilingual = Boolean(
+    artwork.curatorialIntroZh || artwork.brushworkAnalysisZh
+  );
+  const canTranslateNote =
+    !hasStructuredBilingual && hasLongEnglishPassage(artwork.curatorialNote);
+  const cachedTranslation = translationsCache[artwork.id];
+
+  // Collapse on-demand translation when switching artworks
+  useEffect(() => {
+    setIsTranslationExpanded(false);
+    setIsTranslating(false);
+    setTranslateError(null);
+  }, [artwork.id]);
 
   // Dynamically extract 5 dominant pigment colors when viewing live archive artworks
   useEffect(() => {
@@ -239,6 +275,59 @@ export function MicroscopicViewer({
     }
   }, [onNotify]);
 
+  const handleToggleTranslation = useCallback(async () => {
+    if (isTranslating) return;
+
+    if (isTranslationExpanded) {
+      setIsTranslationExpanded(false);
+      return;
+    }
+
+    if (cachedTranslation) {
+      setIsTranslationExpanded(true);
+      setTranslateError(null);
+      return;
+    }
+
+    setIsTranslating(true);
+    setTranslateError(null);
+    const targetId = artwork.id;
+
+    try {
+      const res = await fetch('/api/translate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text: artwork.curatorialNote,
+          title: artwork.titleEn,
+          artist: artwork.artistEn,
+        }),
+      });
+      if (!res.ok) {
+        throw new Error('Translation failed');
+      }
+      const data = (await res.json()) as { translation?: string };
+      const translated = data.translation?.trim();
+      if (!translated) {
+        throw new Error('Empty translation');
+      }
+      setTranslationsCache((prev) => ({ ...prev, [targetId]: translated }));
+      setIsTranslationExpanded(true);
+    } catch {
+      setTranslateError('译文暂未加载成功，请稍后重试。');
+    } finally {
+      setIsTranslating(false);
+    }
+  }, [
+    isTranslating,
+    isTranslationExpanded,
+    cachedTranslation,
+    artwork.id,
+    artwork.curatorialNote,
+    artwork.titleEn,
+    artwork.artistEn,
+  ]);
+
   // Keyboard shortcuts for curatorial inspection
   useEffect(() => {
     if (isModalOpen) return;
@@ -312,7 +401,7 @@ export function MicroscopicViewer({
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      onNotify(`已开始下载 2K 高清版《${artwork.titleZh}》`);
+      onNotify(`已开始下载 2K 高清版《${displayTitle}》`);
     } catch {
       onNotify('下载请求未能启动，请稍后重试');
     } finally {
@@ -333,7 +422,7 @@ export function MicroscopicViewer({
       <div
         ref={osdContainerRef}
         className="absolute inset-0 w-full h-full bg-[#0B0B0C] cursor-grab active:cursor-grabbing"
-        aria-label={`${artwork.titleZh} 微米级无极缩放画布`}
+        aria-label={`${displayTitle} 微米级无极缩放画布`}
       />
 
       {/* Subtle loading state while OpenSeadragon opens the high-res image */}
@@ -341,7 +430,7 @@ export function MicroscopicViewer({
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-[#0B0B0C]/60 z-10">
           <div className="w-8 h-[1px] bg-[#C5A059] animate-pulse mb-4" />
           <p className="font-serif text-sm tracking-[0.12em] text-[#F4F4F0] max-w-md text-center px-6 truncate">
-            正在加载高清原图 · {artwork.titleZh}
+            正在加载高清原图 · {displayTitle}
           </p>
           <p className="text-[11px] text-[#8E8E93] mt-1.5 tabular-nums">{artwork.dimensionsPx}</p>
         </div>
@@ -510,24 +599,31 @@ export function MicroscopicViewer({
         <div className="flex-1 overflow-y-auto px-7 py-7 space-y-7 select-text">
           {/* Bilingual / Archive Title & Artist */}
           <div>
+            {artwork.curatorialWing && (
+              <p className="text-[11px] tracking-[0.12em] text-[#C5A059] uppercase mb-2">
+                {artwork.curatorialWing}
+              </p>
+            )}
             <h1 className="font-serif text-2xl leading-[1.3] text-[#F4F4F0]">
-              {artwork.titleZh}
+              {displayTitle}
             </h1>
-            {!artwork.isUntranslated && (
+            {showEnglishSubtitle && (
               <p className="font-serif italic text-base text-[#8E8E93] mt-1.5">
                 {artwork.titleEn}
               </p>
             )}
             <div className="mt-4 pt-4 border-t border-[#262629] flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
-              <span className="font-serif text-[#F4F4F0]">{artwork.artistEn}</span>
-              {artwork.artistZh && (
+              <span className="font-serif text-[#F4F4F0]">{artistDisplay.primary}</span>
+              {artistDisplay.secondary && (
                 <>
                   <span className="text-[#8E8E93] text-xs">/</span>
-                  <span className="font-serif text-[#F4F4F0]/90 text-xs">{artwork.artistZh}</span>
+                  <span className="font-serif text-[#F4F4F0]/90 text-xs">
+                    {artistDisplay.secondary}
+                  </span>
                 </>
               )}
               <span className="text-[#8E8E93] text-xs">·</span>
-              <span className="text-xs text-[#C5A059] tabular-nums">{artwork.year}</span>
+              <span className="text-xs text-[#C5A059] tabular-nums">{dateDisplay}</span>
             </div>
           </div>
 
@@ -543,7 +639,12 @@ export function MicroscopicViewer({
 
             <div className="flex items-start justify-between gap-4">
               <dt className="text-[#8E8E93] shrink-0">作品媒介</dt>
-              <dd className="text-right text-[#F4F4F0] leading-relaxed">{artwork.medium}</dd>
+              <dd className="text-right text-[#F4F4F0] leading-relaxed">
+                <div>{mediumDisplay.primary}</div>
+                {mediumDisplay.original && (
+                  <div className="text-[#8E8E93] text-[11px] mt-0.5">{mediumDisplay.original}</div>
+                )}
+              </dd>
             </div>
 
             <div className="flex items-baseline justify-between gap-4">
@@ -557,15 +658,91 @@ export function MicroscopicViewer({
             </div>
           </dl>
 
-          {/* Curatorial Brushwork Note */}
-          <div className="border-t border-[#262629] pt-6">
-            <p className="text-[11px] tracking-[0.1em] text-[#8E8E93] uppercase mb-2.5">
-              Curatorial Note · 馆藏导览
-            </p>
-            <p className="text-xs leading-[1.85] text-[#8E8E93]">
-              {artwork.curatorialNote}
-            </p>
-          </div>
+          {/* Structured Bilingual Curatorial Notes for 镇馆精选 OR Archive Note with On-Demand Translation */}
+          {hasStructuredBilingual ? (
+            <div className="border-t border-[#262629] pt-6 space-y-5">
+              {artwork.curatorialIntroZh && (
+                <div>
+                  <p className="text-[11px] tracking-[0.1em] text-[#C5A059] uppercase mb-2">
+                    Curatorial Guide · 策展导读
+                  </p>
+                  <p className="text-xs leading-[1.85] text-[#F4F4F0]/90">
+                    {artwork.curatorialIntroZh}
+                  </p>
+                </div>
+              )}
+
+              {artwork.brushworkAnalysisZh && (
+                <div className="pt-4 border-t border-[#262629]/70">
+                  <p className="text-[11px] tracking-[0.1em] text-[#8E8E93] uppercase mb-2">
+                    Microscopic Brushwork · 微米笔触赏析
+                  </p>
+                  <p className="text-xs leading-[1.85] text-[#8E8E93]">
+                    {artwork.brushworkAnalysisZh}
+                  </p>
+                </div>
+              )}
+
+              {artwork.archiveNoteEn && (
+                <div className="pt-4 border-t border-[#262629]/70">
+                  <p className="text-[11px] tracking-[0.1em] text-[#8E8E93]/80 uppercase mb-2">
+                    Original Archive · 英文原始档案
+                  </p>
+                  <p className="font-serif italic text-xs leading-[1.8] text-[#8E8E93]/90">
+                    {artwork.archiveNoteEn}
+                  </p>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="border-t border-[#262629] pt-6">
+              <div className="flex items-center justify-between gap-3 mb-2.5">
+                <p className="text-[11px] tracking-[0.1em] text-[#8E8E93] uppercase">
+                  Curatorial Note · 馆藏导览
+                </p>
+
+                {canTranslateNote && (
+                  <button
+                    type="button"
+                    onClick={handleToggleTranslation}
+                    disabled={isTranslating}
+                    className="inline-flex items-center gap-1 text-[11px] tracking-[0.04em] text-[#C5A059] hover:text-[#DFC180] transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                  >
+                    {isTranslating ? (
+                      <>
+                        <Loader2 className="w-3 h-3 animate-spin" strokeWidth={1.5} />
+                        <span>正在翻译...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Languages className="w-3 h-3" strokeWidth={1.5} />
+                        <span>{isTranslationExpanded ? '收起译文' : '译为中文'}</span>
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+
+              <p className="text-xs leading-[1.85] text-[#8E8E93]">
+                {artwork.curatorialNote}
+              </p>
+
+              {translateError && (
+                <p className="mt-2.5 text-[11px] text-[#C5A059]/85">{translateError}</p>
+              )}
+
+              {isTranslationExpanded && cachedTranslation && (
+                <div className="mt-3.5 pl-3.5 border-l border-[#C5A059]/50">
+                  <p className="text-[10px] tracking-[0.1em] text-[#C5A059] uppercase mb-1.5">
+                    中文参考译文
+                  </p>
+                  <p className="text-xs leading-[1.85] text-[#F4F4F0]/90">
+                    {cachedTranslation}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Dominant Colors Fingerprint */}
           <div className="border-t border-[#262629] pt-6">
@@ -663,7 +840,9 @@ export function MicroscopicViewer({
               className="flex items-center gap-1.5 hover:text-[#F4F4F0] transition-colors cursor-pointer py-2 whitespace-nowrap"
             >
               <ChevronLeft className="w-3.5 h-3.5" strokeWidth={1.5} />
-              <span className="max-w-[120px] truncate">{prevArtwork.titleZh}</span>
+              <span className="max-w-[120px] truncate">
+                {prevArtwork.curatedTitleZh || prevArtwork.titleZh}
+              </span>
             </button>
 
             <span className="text-[#262629]" aria-hidden="true">
@@ -675,7 +854,9 @@ export function MicroscopicViewer({
               onClick={() => onSelectArtwork(nextArtwork)}
               className="flex items-center gap-1.5 hover:text-[#F4F4F0] transition-colors cursor-pointer py-2 whitespace-nowrap"
             >
-              <span className="max-w-[120px] truncate">{nextArtwork.titleZh}</span>
+              <span className="max-w-[120px] truncate">
+                {nextArtwork.curatedTitleZh || nextArtwork.titleZh}
+              </span>
               <ChevronRight className="w-3.5 h-3.5" strokeWidth={1.5} />
             </button>
           </div>

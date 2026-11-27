@@ -13,6 +13,9 @@ interface VercelRes {
 const CMA_API_BASE = 'https://openaccess-api.clevelandart.org/api/artworks/';
 const MET_SEARCH_BASE = 'https://collectionapi.metmuseum.org/public/collection/v1.1/search';
 const MET_OBJECT_BASE = 'https://collectionapi.metmuseum.org/public/collection/v1/objects';
+const SMK_API_BASE = 'https://api.smk.dk/api/v1/art/search/';
+const VAM_API_BASE = 'https://api.vam.ac.uk/v2/objects/search';
+const RIJKS_SEARCH_BASE = 'https://data.rijksmuseum.nl/search/collection';
 
 const ALLOWED_TYPES = new Set(['Painting', 'Print', 'Drawing']);
 
@@ -109,6 +112,16 @@ const DEPT_ZH_MAP: Record<string, string> = {
 function queryString(val: string | string[] | undefined): string {
   if (Array.isArray(val)) return val[0] || '';
   return typeof val === 'string' ? val : '';
+}
+
+function interleaveItems<A, B>(first: A[], second: B[]): Array<A | B> {
+  const result: Array<A | B> = [];
+  const maxLen = Math.max(first.length, second.length);
+  for (let i = 0; i < maxLen; i++) {
+    if (i < first.length) result.push(first[i]);
+    if (i < second.length) result.push(second[i]);
+  }
+  return result;
 }
 
 function stripHtml(raw: unknown): string {
@@ -235,12 +248,22 @@ function transformCmaRecord(item: CmaRecord) {
 
   const slug = sanitizeFilename(title.toLowerCase()).replace(/\.+$/, '');
 
+  const curatorialWing =
+    dept === 'European Painting and Sculpture'
+      ? '欧洲古典大师'
+      : item.type === 'Print'
+      ? '古典版画库'
+      : dept === 'Modern European Painting and Sculpture'
+      ? '印象派与现代'
+      : undefined;
+
   return {
     id: `cma-${item.id}`,
     catalogNo: item.accession_number || `CMA-${item.id}`,
     titleZh: title,
     titleEn: title,
     isUntranslated: true,
+    curatorialWing,
     artistEn,
     artistZh,
     year: item.creation_date || '年代待考',
@@ -266,6 +289,57 @@ function transformCmaRecord(item: CmaRecord) {
   };
 }
 
+async function fetchCmaArtworks(opts: {
+  q: string;
+  type: string;
+  department: string;
+  skip: number;
+  limit: number;
+}) {
+  const safeLimit = Math.max(1, Math.min(48, opts.limit));
+  const params = new URLSearchParams({
+    cc0: '1',
+    has_image: '1',
+    skip: String(opts.skip),
+    limit: String(safeLimit),
+  });
+
+  if (opts.type && ALLOWED_TYPES.has(opts.type)) {
+    params.set('type', opts.type);
+  }
+  if (opts.department && ALLOWED_DEPARTMENTS.has(opts.department)) {
+    params.set('department', opts.department);
+  }
+  if (opts.q) {
+    params.set('q', opts.q);
+  }
+
+  const upstream = await fetch(`${CMA_API_BASE}?${params.toString()}`, {
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(8000),
+  });
+
+  if (!upstream.ok) {
+    throw new Error(`CMA archive failed (${upstream.status})`);
+  }
+
+  const json = (await upstream.json()) as {
+    info?: { total?: number };
+    data?: CmaRecord[];
+  };
+
+  const items = (json.data || [])
+    .map(transformCmaRecord)
+    .filter((item): item is NonNullable<typeof item> => item !== null);
+
+  return {
+    total: json.info?.total ?? items.length,
+    skip: opts.skip,
+    limit: safeLimit,
+    items,
+  };
+}
+
 function transformMetObject(item: MetObject) {
   if (!item.isPublicDomain || !item.primaryImage) return null;
 
@@ -282,8 +356,11 @@ function transformMetObject(item: MetObject) {
     item.creditLine,
   ].filter(Boolean);
 
+  const enProvenance = provenanceParts.join('. ');
   const note =
-    provenanceParts.length > 0
+    enProvenance.length >= 48
+      ? enProvenance
+      : provenanceParts.length > 0
       ? `${provenanceParts.join(' · ')}。收录自纽约大都会艺术博物馆（The Metropolitan Museum of Art）CC0 开放数字馆藏，支持原始高清画幅微米级缩放检视。`
       : '收录自纽约大都会艺术博物馆（The Metropolitan Museum of Art）CC0 开放数字馆藏，支持原始高清画幅微米级缩放检视。';
 
@@ -374,6 +451,431 @@ async function fetchMetArtworks(opts: {
   };
 }
 
+interface SmkRecord {
+  id: string;
+  object_number?: string;
+  titles?: Array<{ title?: string; language?: string }>;
+  production?: Array<{
+    creator?: string;
+    creator_forename?: string;
+    creator_surname?: string;
+    creator_nationality?: string;
+  }>;
+  production_date?: Array<{ period?: string }>;
+  techniques?: string[];
+  materials?: string[];
+  colors?: string[];
+  image_thumbnail?: string;
+  image_native?: string;
+  image_iiif_id?: string;
+  image_width?: number;
+  image_height?: number;
+  responsible_department?: string;
+}
+
+function transformSmkRecord(item: SmkRecord) {
+  const thumb = item.image_thumbnail || '';
+  if (!thumb) return null;
+
+  const title = (item.titles?.[0]?.title || 'Untitled').trim();
+  const prod = item.production?.[0];
+  let artistEn = 'Unknown Master';
+  if (prod?.creator_forename || prod?.creator_surname) {
+    artistEn = [prod.creator_forename, prod.creator_surname].filter(Boolean).join(' ').trim();
+  } else if (prod?.creator) {
+    artistEn = prod.creator.trim();
+  }
+  const artistZh = matchMasterZh(artistEn);
+
+  const w = Number(item.image_width) || 3200;
+  const h = Number(item.image_height) || 2600;
+  const year = item.production_date?.[0]?.period || '年代待考';
+  const medium = item.techniques?.[0] || item.materials?.join(', ') || 'Painting';
+
+  const viewerUrl = item.image_native || thumb;
+
+  const palette = Array.isArray(item.colors)
+    ? item.colors
+        .filter((c) => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c))
+        .slice(0, 5)
+        .map((c) => c.toUpperCase())
+    : [];
+
+  const slug = sanitizeFilename(title.toLowerCase()).replace(/\.+$/, '');
+
+  return {
+    id: `smk-${item.id}`,
+    catalogNo: item.object_number || `SMK-${item.id}`,
+    titleZh: title,
+    titleEn: title,
+    isUntranslated: true,
+    artistEn,
+    artistZh,
+    year,
+    collection: 'Statens Museum for Kunst (SMK)',
+    collectionZh: '丹麦国家美术馆',
+    department: item.responsible_department || 'National Gallery of Denmark',
+    medium,
+    dimensionsPx: `${w} × ${h} px`,
+    width: w,
+    height: h,
+    losslessSize: formatBytesToMb(undefined, w, h),
+    losslessFormat: 'SMK Archival Master (CC0)',
+    printDimensionsCm: formatPrintCm(w, h),
+    colors: palette,
+    thumbnailUrl: thumb,
+    imageUrl: viewerUrl,
+    fullTiffUrl: item.image_native || viewerUrl,
+    curatorialNote: `${
+      prod?.creator_nationality ? `${prod.creator_nationality} · ` : ''
+    }${medium}。收录自丹麦国家美术馆（Statens Museum for Kunst）CC0 公有领域数字档案，原档分辨率高达 ${w} × ${h} px，支持微米级缩放与官方色彩指纹提取。`,
+    downloadFilename: `gemen-art-smk-${slug || item.object_number || 'work'}-2k.jpg`,
+    source: 'smk' as const,
+  };
+}
+
+async function fetchSmkArtworks(opts: {
+  q: string;
+  objectName: string;
+  skip: number;
+  limit: number;
+}) {
+  const safeLimit = Math.max(1, Math.min(36, opts.limit));
+  const objFilter = opts.objectName === 'drawing' ? 'drawing' : 'painting';
+  const params = new URLSearchParams({
+    keys: opts.q || '*',
+    filters: `[public_domain:true],[has_image:true],[object_names:${objFilter}]`,
+    lang: 'en',
+    rows: String(safeLimit),
+    offset: String(opts.skip),
+  });
+
+  const upstream = await fetch(`${SMK_API_BASE}?${params.toString()}`, {
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(7500),
+  });
+  if (!upstream.ok) {
+    throw new Error(`SMK search failed (${upstream.status})`);
+  }
+
+  const json = (await upstream.json()) as {
+    found?: number;
+    items?: SmkRecord[];
+  };
+
+  const items = (json.items || [])
+    .map(transformSmkRecord)
+    .filter((item): item is NonNullable<typeof item> => item !== null);
+
+  return {
+    total: json.found ?? items.length,
+    skip: opts.skip,
+    limit: safeLimit,
+    items,
+  };
+}
+
+interface VamRecord {
+  systemNumber: string;
+  accessionNumber?: string;
+  objectType?: string;
+  _primaryTitle?: string;
+  _primaryMaker?: { name?: string };
+  _primaryDate?: string;
+  _primaryPlace?: string;
+  _primaryImageId?: string;
+}
+
+function flipLastFirst(name: string): string {
+  const parts = name.split(',').map((s) => s.trim());
+  if (parts.length === 2 && parts[0] && parts[1]) {
+    return `${parts[1]} ${parts[0]}`;
+  }
+  return name.trim();
+}
+
+function transformVamRecord(item: VamRecord, requestedType?: string) {
+  const imgId = item._primaryImageId || '';
+  if (!imgId) return null;
+
+  const isPrintWing =
+    requestedType === 'print' ||
+    /print|etching|engraving|drawing|design|lithograph|woodcut/i.test(item.objectType || '');
+
+  const title = (item._primaryTitle || item.objectType || 'Untitled').trim();
+  const rawMaker = item._primaryMaker?.name?.trim() || '';
+  const artistEn = rawMaker ? flipLastFirst(rawMaker) : 'Unknown Master';
+  const artistZh = matchMasterZh(artistEn);
+  const year = item._primaryDate || 'Pre-1920';
+  const medium = item.objectType || (isPrintWing ? 'Print' : 'Oil painting');
+  const place = item._primaryPlace || 'London / Europe';
+
+  const thumb = `https://framemark.vam.ac.uk/collections/${imgId}/full/!900,900/0/default.jpg`;
+  const viewerUrl = `https://framemark.vam.ac.uk/collections/${imgId}/full/!2400,2400/0/default.jpg`;
+  const fullUrl = `https://framemark.vam.ac.uk/collections/${imgId}/full/max/0/default.jpg`;
+  const slug = sanitizeFilename(title.toLowerCase()).replace(/\.+$/, '');
+
+  return {
+    id: `vam-${item.systemNumber}`,
+    catalogNo: item.accessionNumber || item.systemNumber,
+    titleZh: title,
+    titleEn: title,
+    isUntranslated: true,
+    curatorialWing: isPrintWing ? '古典版画库' : undefined,
+    artistEn,
+    artistZh,
+    year,
+    collection: 'Victoria and Albert Museum, London',
+    collectionZh: isPrintWing ? '伦敦 V&A · 古典版画库' : '伦敦维多利亚与艾尔伯特博物馆',
+    department: medium,
+    medium,
+    dimensionsPx: 'V&A IIIF UHD Master',
+    width: 3000,
+    height: 2400,
+    losslessSize: 'IIIF Master',
+    losslessFormat: 'V&A Archival IIIF Full',
+    printDimensionsCm: 'Museum Print Grade',
+    colors: [] as string[],
+    thumbnailUrl: thumb,
+    imageUrl: viewerUrl,
+    fullTiffUrl: fullUrl,
+    curatorialNote: `创作地：${place} · ${medium}。收录自伦敦维多利亚与艾尔伯特博物馆（V&A Museum）1920 年前公有领域开放馆藏，通过官方 IIIF 影像服务器提供高清微米级无极缩放。`,
+    downloadFilename: `gemen-art-vam-${slug || item.systemNumber}-2k.jpg`,
+    source: 'vam' as const,
+  };
+}
+
+async function fetchVamArtworks(opts: {
+  q: string;
+  objectType: string;
+  skip: number;
+  limit: number;
+}) {
+  const safeLimit = Math.max(1, Math.min(36, opts.limit));
+  const page = Math.floor(opts.skip / safeLimit) + 1;
+  const normalizedType = opts.objectType.toLowerCase();
+
+  const params = new URLSearchParams({
+    images_exist: '1',
+    year_made_to: '1920',
+    page_size: String(safeLimit),
+    page: String(page),
+  });
+
+  if (normalizedType === 'print') {
+    params.set('id_category', 'THES48917');
+  } else if (normalizedType === 'watercolour') {
+    params.set('kw_object_type', 'Watercolour');
+  } else {
+    params.set('kw_object_type', 'Oil painting');
+  }
+
+  if (opts.q) {
+    params.set('q', opts.q);
+  }
+
+  const upstream = await fetch(`${VAM_API_BASE}?${params.toString()}`, {
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(7500),
+  });
+  if (!upstream.ok) {
+    throw new Error(`V&A search failed (${upstream.status})`);
+  }
+
+  const json = (await upstream.json()) as {
+    info?: { record_count?: number };
+    records?: VamRecord[];
+  };
+
+  const items = (json.records || [])
+    .map((rec) => transformVamRecord(rec, normalizedType))
+    .filter((item): item is NonNullable<typeof item> => item !== null);
+
+  return {
+    total: json.info?.record_count ?? items.length,
+    skip: opts.skip,
+    limit: safeLimit,
+    items,
+  };
+}
+
+interface LinkedArtNode {
+  id?: string;
+  type?: string;
+  content?: string;
+  language?: Array<{ id?: string }>;
+  notation?: Array<{ '@language'?: string; '@value'?: string }>;
+  carried_out_by?: LinkedArtNode[];
+  part?: LinkedArtNode[];
+  timespan?: {
+    identified_by?: Array<{ content?: string }>;
+    begin_of_the_begin?: string;
+  };
+  shows?: Array<{ id?: string }>;
+  digitally_shown_by?: Array<{ id?: string }>;
+  access_point?: Array<{ id?: string }>;
+  identified_by?: LinkedArtNode[];
+  referred_to_by?: LinkedArtNode[];
+  produced_by?: LinkedArtNode;
+}
+
+async function resolveRijksObject(objectUrl: string, rijksType: 'painting' | 'print' = 'painting') {
+  const headers = { Accept: 'application/ld+json' };
+  const objRes = await fetch(objectUrl, { headers, signal: AbortSignal.timeout(4500) });
+  if (!objRes.ok) return null;
+  const obj = (await objRes.json()) as LinkedArtNode;
+
+  const visualUrl = obj.shows?.[0]?.id;
+  if (!visualUrl) return null;
+  const visRes = await fetch(visualUrl, { headers, signal: AbortSignal.timeout(4500) });
+  if (!visRes.ok) return null;
+  const vis = (await visRes.json()) as LinkedArtNode;
+
+  const digitalUrl = vis.digitally_shown_by?.[0]?.id;
+  if (!digitalUrl) return null;
+  const digRes = await fetch(digitalUrl, { headers, signal: AbortSignal.timeout(4500) });
+  if (!digRes.ok) return null;
+  const dig = (await digRes.json()) as LinkedArtNode;
+
+  const fullUrl = dig.access_point?.[0]?.id || '';
+  if (!fullUrl || !fullUrl.includes('iiif.micr.io')) return null;
+
+  const thumbUrl = fullUrl.replace('/full/max/', '/full/900,/');
+  const viewerUrl = fullUrl.replace('/full/max/', '/full/2400,/');
+
+  const identified = obj.identified_by || [];
+  const accNode = identified.find((n) => n.type === 'Identifier');
+  const enTitleNode =
+    identified.find(
+      (n) =>
+        n.type === 'Name' &&
+        n.language?.some((l) => l.id?.includes('300388277'))
+    ) || identified.find((n) => n.type === 'Name');
+
+  const title = (enTitleNode?.content || 'Untitled').trim();
+  const catalogNo = (accNode?.content || objectUrl.split('/').pop() || 'RIJKS').trim();
+
+  const prod = obj.produced_by as LinkedArtNode | undefined;
+  const makerNode =
+    prod?.part?.[0]?.carried_out_by?.[0] || prod?.carried_out_by?.[0];
+  const enMaker =
+    makerNode?.notation?.find((n) => n['@language'] === 'en')?.['@value'] ||
+    makerNode?.notation?.[0]?.['@value'] ||
+    'Unknown';
+  const artistEn = enMaker.trim();
+  const artistZh = matchMasterZh(artistEn);
+
+  const timespan = prod?.timespan || prod?.part?.[0]?.timespan;
+  const rawDate =
+    timespan?.identified_by?.[0]?.content ||
+    (timespan?.begin_of_the_begin ? timespan.begin_of_the_begin.slice(0, 4) : '') ||
+    '17th–19th century';
+
+  const enBrief =
+    obj.referred_to_by
+      ?.find((r) => r.language?.some((l) => l.id?.includes('300388277')) && (r.content || '').length > 20)
+      ?.content?.trim() ||
+    obj.referred_to_by?.find((r) => r.language?.some((l) => l.id?.includes('300388277')))
+      ?.content?.trim() ||
+    '';
+
+  const slug = sanitizeFilename(title.toLowerCase()).replace(/\.+$/, '');
+  const idTail = objectUrl.split('/').pop() || catalogNo;
+  const isPrint = rijksType === 'print';
+
+  return {
+    id: `rijks-${idTail}`,
+    catalogNo,
+    titleZh: title,
+    titleEn: title,
+    isUntranslated: true,
+    curatorialWing: isPrint ? '古典版画库' : '欧洲古典大师',
+    artistEn,
+    artistZh,
+    year: rawDate,
+    collection: 'Rijksmuseum, Amsterdam',
+    collectionZh: isPrint ? '阿姆斯特丹国立 · 古典版画库' : '阿姆斯特丹国立 · 欧洲古典大师',
+    department: isPrint ? 'Prints & Etchings' : 'Dutch Golden Age & Paintings',
+    medium: isPrint ? 'Etching / Engraving' : 'Oil on canvas',
+    dimensionsPx: 'Rijksmuseum Micrio UHD',
+    width: 3600,
+    height: 3000,
+    losslessSize: 'Micrio Master',
+    losslessFormat: 'Rijksmuseum IIIF Full (CC0)',
+    printDimensionsCm: 'Museum Print Grade',
+    colors: [] as string[],
+    thumbnailUrl: thumbUrl,
+    imageUrl: viewerUrl,
+    fullTiffUrl: fullUrl,
+    curatorialNote:
+      enBrief.length >= 24
+        ? enBrief
+        : '收录自阿姆斯特丹国立博物馆（Rijksmuseum）CC0 开放数据馆藏，通过官方 Micrio IIIF 超高清引擎提供微米级笔触检视。',
+    downloadFilename: `gemen-art-rijks-${slug || idTail}-2k.jpg`,
+    source: 'rijks' as const,
+  };
+}
+
+async function fetchRijksArtworks(opts: {
+  q: string;
+  objectType: string;
+  skip: number;
+  limit: number;
+}) {
+  const safeLimit = Math.max(1, Math.min(12, opts.limit));
+  const rijksType = opts.objectType === 'print' ? 'print' : 'painting';
+
+  const params = new URLSearchParams({
+    type: rijksType,
+    imageAvailable: 'true',
+  });
+  if (opts.q) {
+    params.set('description', opts.q);
+  }
+
+  let pageUrl = `${RIJKS_SEARCH_BASE}?${params.toString()}`;
+  const pageIndex = Math.floor(opts.skip / 100);
+  const localOffset = opts.skip % 100;
+
+  let searchJson: {
+    partOf?: { totalItems?: number };
+    orderedItems?: Array<{ id: string }>;
+    next?: { id?: string };
+  } = {};
+
+  for (let p = 0; p <= pageIndex; p++) {
+    const res = await fetch(pageUrl, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) {
+      throw new Error(`Rijksmuseum search failed (${res.status})`);
+    }
+    searchJson = (await res.json()) as typeof searchJson;
+    if (p < pageIndex) {
+      if (!searchJson.next?.id) {
+        return { total: searchJson.partOf?.totalItems ?? 0, skip: opts.skip, limit: safeLimit, items: [] };
+      }
+      pageUrl = searchJson.next.id;
+    }
+  }
+
+  const slice = (searchJson.orderedItems || []).slice(localOffset, localOffset + safeLimit);
+  const settled = await Promise.allSettled(
+    slice.map((entry) => resolveRijksObject(entry.id, rijksType))
+  );
+  const items = settled
+    .map((r) => (r.status === 'fulfilled' ? r.value : null))
+    .filter((item): item is NonNullable<typeof item> => item !== null);
+
+  return {
+    total: searchJson.partOf?.totalItems ?? items.length,
+    skip: opts.skip,
+    limit: safeLimit,
+    items,
+  };
+}
+
 export default async function handler(req: VercelReq, res: VercelRes) {
   if (req.method && req.method !== 'GET') {
     res.status(405).json({ error: 'Method not allowed' });
@@ -389,6 +891,84 @@ export default async function handler(req: VercelReq, res: VercelRes) {
     const skip = Math.max(0, Math.min(10000, parseInt(queryString(req.query.skip) || '0', 10) || 0));
     const limit = Math.max(1, Math.min(48, parseInt(queryString(req.query.limit) || '24', 10) || 24));
 
+    if (source === 'european-masters') {
+      const rijksLimit = Math.min(8, Math.max(4, Math.floor(limit * 0.4)));
+      const cmaLimit = Math.max(1, limit - rijksLimit);
+      const rijksSkip = Math.floor(skip * 0.4);
+      const cmaSkip = Math.max(0, skip - rijksSkip);
+
+      const [cmaSettled, rijksSettled] = await Promise.allSettled([
+        fetchCmaArtworks({
+          q: rawQ,
+          type: 'Painting',
+          department: 'European Painting and Sculpture',
+          skip: cmaSkip,
+          limit: cmaLimit,
+        }),
+        fetchRijksArtworks({
+          q: rawQ,
+          objectType: 'painting',
+          skip: rijksSkip,
+          limit: rijksLimit,
+        }),
+      ]);
+
+      const cmaData = cmaSettled.status === 'fulfilled' ? cmaSettled.value : null;
+      const rijksData = rijksSettled.status === 'fulfilled' ? rijksSettled.value : null;
+      if (!cmaData && !rijksData) {
+        res.status(502).json({ error: 'European Masters aggregate archive unavailable' });
+        return;
+      }
+
+      res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate=3600');
+      res.status(200).json({
+        total: (cmaData?.total ?? 0) + (rijksData?.total ?? 0),
+        skip,
+        limit,
+        items: interleaveItems(cmaData?.items ?? [], rijksData?.items ?? []),
+      });
+      return;
+    }
+
+    if (source === 'classic-prints') {
+      const vamLimit = Math.floor(limit / 2);
+      const cmaLimit = Math.max(1, limit - vamLimit);
+      const vamSkip = Math.floor(skip / 2);
+      const cmaSkip = Math.max(0, skip - vamSkip);
+
+      const [cmaSettled, vamSettled] = await Promise.allSettled([
+        fetchCmaArtworks({
+          q: rawQ,
+          type: 'Print',
+          department: '',
+          skip: cmaSkip,
+          limit: cmaLimit,
+        }),
+        fetchVamArtworks({
+          q: rawQ,
+          objectType: 'print',
+          skip: vamSkip,
+          limit: vamLimit,
+        }),
+      ]);
+
+      const cmaData = cmaSettled.status === 'fulfilled' ? cmaSettled.value : null;
+      const vamData = vamSettled.status === 'fulfilled' ? vamSettled.value : null;
+      if (!cmaData && !vamData) {
+        res.status(502).json({ error: 'Classic Prints aggregate archive unavailable' });
+        return;
+      }
+
+      res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate=3600');
+      res.status(200).json({
+        total: (cmaData?.total ?? 0) + (vamData?.total ?? 0),
+        skip,
+        limit,
+        items: interleaveItems(cmaData?.items ?? [], vamData?.items ?? []),
+      });
+      return;
+    }
+
     if (source === 'met') {
       const payload = await fetchMetArtworks({
         q: rawQ,
@@ -401,49 +981,52 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       return;
     }
 
-    const params = new URLSearchParams({
-      cc0: '1',
-      has_image: '1',
-      skip: String(skip),
-      limit: String(limit),
-    });
-
-    if (rawType && ALLOWED_TYPES.has(rawType)) {
-      params.set('type', rawType);
-    }
-    if (rawDept && ALLOWED_DEPARTMENTS.has(rawDept)) {
-      params.set('department', rawDept);
-    }
-    if (rawQ) {
-      params.set('q', rawQ);
-    }
-
-    const upstream = await fetch(`${CMA_API_BASE}?${params.toString()}`, {
-      headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(8000),
-    });
-
-    if (!upstream.ok) {
-      res.status(502).json({ error: 'Museum archive temporarily unavailable' });
+    if (source === 'smk') {
+      const payload = await fetchSmkArtworks({
+        q: rawQ,
+        objectName: rawType.toLowerCase(),
+        skip,
+        limit,
+      });
+      res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate=3600');
+      res.status(200).json(payload);
       return;
     }
 
-    const json = (await upstream.json()) as {
-      info?: { total?: number };
-      data?: CmaRecord[];
-    };
+    if (source === 'vam') {
+      const payload = await fetchVamArtworks({
+        q: rawQ,
+        objectType: rawType.toLowerCase(),
+        skip,
+        limit,
+      });
+      res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate=3600');
+      res.status(200).json(payload);
+      return;
+    }
 
-    const items = (json.data || [])
-      .map(transformCmaRecord)
-      .filter((item): item is NonNullable<typeof item> => item !== null);
+    if (source === 'rijks') {
+      const payload = await fetchRijksArtworks({
+        q: rawQ,
+        objectType: rawType.toLowerCase(),
+        skip,
+        limit,
+      });
+      res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate=3600');
+      res.status(200).json(payload);
+      return;
+    }
 
-    res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate=3600');
-    res.status(200).json({
-      total: json.info?.total ?? items.length,
+    const payload = await fetchCmaArtworks({
+      q: rawQ,
+      type: rawType,
+      department: rawDept,
       skip,
       limit,
-      items,
     });
+
+    res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate=3600');
+    res.status(200).json(payload);
   } catch (error) {
     console.error('Vercel artworks API error:', error);
     res.status(500).json({ error: 'Failed to load museum archive' });
