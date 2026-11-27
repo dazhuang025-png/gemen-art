@@ -20,6 +20,7 @@ const ALLOWED_IMAGE_HOSTS = new Set([
   'api.smk.dk',
   'framemark.vam.ac.uk',
   'iiif.micr.io',
+  'media.artmuseum.princeton.edu',
 ]);
 
 function queryString(val: string | string[] | undefined): string {

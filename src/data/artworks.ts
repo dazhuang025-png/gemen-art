@@ -30,15 +30,21 @@ export interface Artwork {
   fullTiffUrl?: string;
   curatorialNote: string;
   downloadFilename: string;
-  source?: 'featured' | 'cma' | 'met' | 'smk' | 'vam' | 'rijks';
+  source?: 'featured' | 'cma' | 'met' | 'smk' | 'vam' | 'rijks' | 'princeton';
 }
 
 export type MuseumGroupId = 'cma' | 'met' | 'smk' | 'vam' | 'rijks';
-export type SpecialViewId = 'featured' | 'shortlist';
+export type SpecialViewId = 'chinese-art' | 'featured' | 'shortlist' | 'global-search';
 export type ActiveScopeId = MuseumGroupId | SpecialViewId;
 
 export type CollectionCategoryId =
   | 'all-paintings'
+  | 'global-search'
+  | 'cn-all'
+  | 'cn-song'
+  | 'cn-ming-qing'
+  | 'cn-calligraphy'
+  | 'cn-curated'
   | 'featured'
   | 'met-european'
   | 'met-asian'
@@ -61,8 +67,17 @@ export interface CollectionCategory {
   museumGroup: ActiveScopeId;
   label: string;
   subtitle: string;
-  apiSource?: 'cma' | 'met' | 'smk' | 'vam' | 'rijks' | 'european-masters' | 'classic-prints';
-  apiType?: 'Painting' | 'Print' | 'Drawing' | 'Watercolour';
+  apiSource?:
+    | 'cma'
+    | 'met'
+    | 'smk'
+    | 'vam'
+    | 'rijks'
+    | 'european-masters'
+    | 'classic-prints'
+    | 'chinese-aggregate'
+    | 'global-search';
+  apiType?: 'Painting' | 'Print' | 'Drawing' | 'Watercolour' | 'all' | 'song' | 'ming-qing' | 'calligraphy';
   apiDepartment?: string;
   apiDepartmentId?: string;
   pageSize?: number;
@@ -129,10 +144,14 @@ export const MUSEUM_GROUPS: MuseumGroup[] = [
 ];
 
 export const SPECIAL_VIEW_INTROS: Record<SpecialViewId, string> = {
+  'chinese-art':
+    '歌门艺术「中国历代书画」独立专题：跨馆聚合台北故宫传世精校名迹、克利夫兰艺术博物馆、纽约大都会及普林斯顿大学艺术博物馆公有领域中国书画与法书，涵盖唐宋山水、元明清文人画与历代碑帖手卷。',
+  'global-search':
+    '跨馆实时检索：同步并发调阅克利夫兰、纽约大都会、丹麦国立与伦敦 V&A 公开馆藏，按大师名录或经典题材一站式聚合呈现。',
   featured:
     '歌门艺术中英双语精校「镇馆精选」特藏，逐幅配备中文策展导读、微米级笔触赏析与博物馆英文原始档案对照。',
   shortlist:
-    '您从五大世界级美术馆海量公有领域馆藏中亲自甄选的待策展画作清单，支持随时对比检视与导出 JSON。',
+    '您从五大世界级美术馆及中国历代书画专题中亲自甄选的待策展画作清单，支持随时对比检视与导出 JSON。',
 };
 
 export const COLLECTION_CATEGORIES: CollectionCategory[] = [
@@ -270,6 +289,61 @@ export const COLLECTION_CATEGORIES: CollectionCategory[] = [
     apiSource: 'rijks',
     apiType: 'Print',
     pageSize: 12,
+  },
+  {
+    id: 'cn-all',
+    museumGroup: 'chinese-art',
+    label: '历代全览',
+    subtitle:
+      '跨馆聚合中国历代传世名迹、克利夫兰、大都会与普林斯顿大学艺术博物馆公有领域书画真迹',
+    apiSource: 'chinese-aggregate',
+    apiType: 'all',
+    pageSize: 21,
+  },
+  {
+    id: 'cn-song',
+    museumGroup: 'chinese-art',
+    label: '唐宋名迹',
+    subtitle:
+      '聚焦唐代鞍马人物、北宋巨碑山水与南宋边角诗意，跨馆呈现范宽、郭熙、米友仁与宋人院体佳作',
+    apiSource: 'chinese-aggregate',
+    apiType: 'song',
+    pageSize: 21,
+  },
+  {
+    id: 'cn-ming-qing',
+    museumGroup: 'chinese-art',
+    label: '元明清画',
+    subtitle:
+      '元代文人笔墨、明代吴门四家（沈周、文徵明、唐寅、仇英）至清初四僧（八大山人、石涛）馆藏精选',
+    apiSource: 'chinese-aggregate',
+    apiType: 'ming-qing',
+    pageSize: 21,
+  },
+  {
+    id: 'cn-calligraphy',
+    museumGroup: 'chinese-art',
+    label: '历代法书',
+    subtitle:
+      '聚合普林斯顿大学艺术博物馆、大都会与克利夫兰中国历代行草手卷、题跋立轴与文人尺牍墨迹',
+    apiSource: 'chinese-aggregate',
+    apiType: 'calligraphy',
+    pageSize: 21,
+  },
+  {
+    id: 'cn-curated',
+    museumGroup: 'chinese-art',
+    label: '传世精校 (7)',
+    subtitle:
+      '歌门艺术双语精校中国历代书画传世名作特展，逐幅配备朝代考证、策展导读与微米笔墨赏析',
+  },
+  {
+    id: 'global-search',
+    museumGroup: 'global-search',
+    label: '全馆跨馆检索',
+    subtitle: SPECIAL_VIEW_INTROS['global-search'],
+    apiSource: 'global-search',
+    pageSize: 24,
   },
   {
     id: 'featured',
@@ -460,5 +534,255 @@ export const FEATURED_ARTWORKS: Artwork[] = [
       '莫奈晚年于吉维尼花园池塘前消除地平线的沉浸式光色实验。放大细察可见水面倒影中垂直与横向交错的短促笔触，冷翠、灰蓝与淡粉颜料未经调和便在画布上并置，营造出流动的空气感。',
     downloadFilename: 'gemen-art-monet-water-lilies-1906-2k.jpg',
     source: 'featured',
+  },
+];
+
+export const CHINESE_CURATED_ARTWORKS: Artwork[] = [
+  {
+    id: 'cn-fan-kuan-travelers',
+    catalogNo: 'CN-001',
+    titleZh: '溪山行旅图',
+    curatedTitleZh: '溪山行旅图',
+    titleEn: 'Travelers Among Mountains and Streams',
+    artistEn: 'Fan Kuan',
+    artistZh: '范宽（北宋）',
+    year: '北宋 · c. 1000',
+    collection: 'National Palace Museum, Taipei',
+    collectionZh: '台北故宫博物院 · 传世精校',
+    curatorialWing: '中国历代书画 · 宋画巅峰',
+    medium: '绢本淡设色立轴 · Ink and slight color on silk',
+    dimensionsPx: '2809 × 5633 px',
+    width: 2809,
+    height: 5633,
+    losslessSize: '96 MB',
+    losslessFormat: 'Archival Public Domain Master',
+    printDimensionsCm: '23.8 × 47.7 cm (300 DPI)',
+    colors: ['#26231D', '#4A4336', '#7A6F5A', '#A89B81', '#C8BDA4'],
+    thumbnailUrl:
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c2/Fan_Kuan_-_Travelers_Among_Mountains_and_Streams_-_Google_Art_Project.jpg/960px-Fan_Kuan_-_Travelers_Among_Mountains_and_Streams_-_Google_Art_Project.jpg',
+    imageUrl:
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c2/Fan_Kuan_-_Travelers_Among_Mountains_and_Streams_-_Google_Art_Project.jpg/1920px-Fan_Kuan_-_Travelers_Among_Mountains_and_Streams_-_Google_Art_Project.jpg',
+    fullTiffUrl:
+      'https://upload.wikimedia.org/wikipedia/commons/c/c2/Fan_Kuan_-_Travelers_Among_Mountains_and_Streams_-_Google_Art_Project.jpg',
+    curatorialIntroZh:
+      '北宋巨碑式山水画的千古丰碑。范宽以占满全幅三分之二的巍峨主峰压顶而来，右下角深谷林荫间却隐约穿行着驮物驴队与行旅之人，将宇宙的永恒雄浑与尘世的渺小宁静凝于一轴。',
+    brushworkAnalysisZh:
+      '放大至微米级视角，可清晰辨识范宽独创的“雨点皴”（芝麻皴）——数以万计细密劲健的短促中锋点斫层层积墨，赋予花岗岩山体沉甸甸的石质重量；在右下树丛行旅旁的枝叶间隙中，更隐藏着画家极其隐秘的“范宽”二字款识。',
+    archiveNoteEn:
+      'Fan Kuan’s monumental hanging scroll exemplifies Northern Song landscape painting. Built up with dense "raindrop" texture strokes (yudiancun), the towering central massif dwarfs a tiny mule caravan winding through the foreground gorge, where the artist concealed his signature among the foliage.',
+    curatorialNote:
+      '北宋巨碑式山水画的千古丰碑，以细密劲健的雨点皴层层积墨，右下树丛间隐现“范宽”二字藏款。',
+    downloadFilename: 'gemen-art-fan-kuan-travelers-among-mountains-2k.jpg',
+    source: 'featured',
+  },
+  {
+    id: 'cn-guo-xi-early-spring',
+    catalogNo: 'CN-002',
+    titleZh: '早春图',
+    curatedTitleZh: '早春图',
+    titleEn: 'Early Spring',
+    artistEn: 'Guo Xi',
+    artistZh: '郭熙（北宋）',
+    year: '北宋 · 1072',
+    collection: 'National Palace Museum, Taipei',
+    collectionZh: '台北故宫博物院 · 传世精校',
+    curatorialWing: '中国历代书画 · 北宋山水',
+    medium: '绢本淡设色立轴 · Ink and slight color on silk',
+    dimensionsPx: '1952 × 2839 px',
+    width: 1952,
+    height: 2839,
+    losslessSize: '64 MB',
+    losslessFormat: 'Archival Public Domain Master',
+    printDimensionsCm: '16.5 × 24.0 cm (300 DPI)',
+    colors: ['#2C2820', '#5A5243', '#8C8069', '#B9AE96', '#D4CBB5'],
+    thumbnailUrl:
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/8/86/Guo_Xi_-_Early_Spring_%28large%29.jpg/960px-Guo_Xi_-_Early_Spring_%28large%29.jpg',
+    imageUrl:
+      'https://upload.wikimedia.org/wikipedia/commons/8/86/Guo_Xi_-_Early_Spring_%28large%29.jpg',
+    fullTiffUrl:
+      'https://upload.wikimedia.org/wikipedia/commons/8/86/Guo_Xi_-_Early_Spring_%28large%29.jpg',
+    curatorialIntroZh:
+      '北宋宫廷画院巨擘郭熙于熙宁五年（1072）绘制的传世神品，亦是其山水画论《林泉高致》“高远、深远、平远”三远法最完美的视觉实践。冬雪初融、烟岚浮动，万物在早春寒意中蠢蠢欲动。',
+    brushworkAnalysisZh:
+      '近距检视可见郭熙标志性的“卷云皴”与“蟹爪枝”：山岩如翻涌欲飞的云团般在虚实浓淡的水墨渲染中流转，古松枯枝屈曲如蟹爪直指苍穹，湿笔淡墨与干笔焦墨交融出呼吸般的空气透视。',
+    archiveNoteEn:
+      'Signed and dated 1072, Guo Xi’s Early Spring embodies his treatise on landscape aesthetics. Swirling "cloud-head" texture strokes and gnarled "crab-claw" pine branches animate the thawing mountains with living cosmic energy.',
+    curatorialNote:
+      '北宋熙宁五年郭熙代表作，以卷云皴、蟹爪枝与三远法勾勒早春烟岚浮动之气象。',
+    downloadFilename: 'gemen-art-guo-xi-early-spring-1072-2k.jpg',
+    source: 'featured',
+  },
+  {
+    id: 'cn-mi-youren-cloudy-mountains',
+    catalogNo: 'CMA 1933.220',
+    titleZh: '云山图卷',
+    curatedTitleZh: '云山图卷',
+    titleEn: 'Cloudy Mountains',
+    artistEn: 'Mi Youren',
+    artistZh: '米友仁（南宋）',
+    year: '南宋 · 1130',
+    collection: 'The Cleveland Museum of Art',
+    collectionZh: '克利夫兰艺术博物馆 · CC0 馆藏',
+    curatorialWing: '中国历代书画 · 米家云山长卷',
+    medium: '绢本设色手卷 · Ink, white lead, and slight color on silk',
+    dimensionsPx: '17333 × 3085 px',
+    width: 17333,
+    height: 3085,
+    losslessSize: '158 MB',
+    losslessFormat: '16-bit Archival Master (CC0)',
+    printDimensionsCm: '146.8 × 26.1 cm (300 DPI)',
+    colors: ['#1E1B18', '#4A4338', '#7C705C', '#AEA28B', '#CFC5B0'],
+    thumbnailUrl: 'https://openaccess-cdn.clevelandart.org/1933.220/1933.220_web.jpg',
+    imageUrl: 'https://openaccess-cdn.clevelandart.org/1933.220/1933.220_print.jpg',
+    fullTiffUrl: 'https://openaccess-cdn.clevelandart.org/1933.220/1933.220_full.tif',
+    curatorialIntroZh:
+      '米芾之子米友仁存世最早的纪年长卷真迹（建炎四年，1130）。此卷彻底摆脱了严谨刻画山石轮廓的院体传统，以江南雨后烟云变灭的湿润意象，确立了影响后世八百年的文人水墨“米家云山”范式。',
+    brushworkAnalysisZh:
+      '原档分辨率高达 17,333 × 3,085 像素。建议放大后自右向左平推赏阅：横卧饱墨的“米点皴”与铅白淡染的流动云气在千年古绢丝缕间交融，墨韵沉静而淋漓，卷尾尚存画家自题与历代名家跋文。',
+    archiveNoteEn:
+      'Dated 1130, Mi Youren’s Cloudy Mountains is the earliest surviving dated handscroll in the "Mi family" ink-play tradition. Abandoning linear outlines, Mi layered horizontal ink dots and washes to evoke mist-shrouded Jiangnan hills.',
+    curatorialNote:
+      '南宋建炎四年米友仁传世长卷真迹，17333 px 超清原档完整呈现“米点皴”与江南烟云墨韵。',
+    downloadFilename: 'gemen-art-mi-youren-cloudy-mountains-1130-2k.jpg',
+    source: 'cma',
+  },
+  {
+    id: 'cn-han-gan-night-shining-white',
+    catalogNo: 'MET 1977.78',
+    titleZh: '照夜白图卷',
+    curatedTitleZh: '照夜白图卷',
+    titleEn: 'Night-Shining White',
+    artistEn: 'Han Gan',
+    artistZh: '韩干（唐代）',
+    year: '唐代 · c. 750',
+    collection: 'The Metropolitan Museum of Art',
+    collectionZh: '纽约大都会艺术博物馆 · CC0 馆藏',
+    curatorialWing: '中国历代书画 · 盛唐鞍马绝品',
+    medium: '纸本水墨手卷 · Handscroll; ink on paper',
+    dimensionsPx: 'Open Access UHD Master',
+    width: 4000,
+    height: 1920,
+    losslessSize: 'Archival Master',
+    losslessFormat: 'Met Open Access Original (CC0)',
+    printDimensionsCm: '30.8 × 34.0 cm (画心)',
+    colors: ['#241D17', '#6E553D', '#9F3C2F', '#B8A081', '#D6C5A7'],
+    thumbnailUrl: 'https://images.metmuseum.org/CRDImages/as/web-large/DP153705.jpg',
+    imageUrl: 'https://images.metmuseum.org/CRDImages/as/original/DP153705.jpg',
+    fullTiffUrl: 'https://images.metmuseum.org/CRDImages/as/original/DP153705.jpg',
+    curatorialIntroZh:
+      '盛唐宫廷画马第一人韩干传世孤本，描绘唐玄宗最钟爱的西域神骏“照夜白”。画中骏马被系于木桩，却昂首嘶鸣、四蹄腾跃、鬃毛飞扬，将盛唐气象中桀骜不驯的生命张力凝缩在咫尺素纸之上。',
+    brushworkAnalysisZh:
+      '微米级放大下，可见盛唐铁线描般劲挺圆融的勾勒与极具雕塑感的淡淡晕染；画幅四周密布南唐后主李煜“韩干画照夜白”六字题签、宋米芾、明项元汴至清乾隆帝的朱红鉴藏印记，堪称一部活生生的中国书画流传史。',
+    archiveNoteEn:
+      'Attributed to the Tang court master Han Gan, Night-Shining White portrays Emperor Xuanzong’s favorite steed tethered to a post, eyes blazing and nostrils flaring. Seals and colophons by Southern Tang ruler Li Yu, Mi Fu, and Emperor Qianlong trace over a millennium of provenance.',
+    curatorialNote:
+      '盛唐韩干传世画马孤本，画心四周留存南唐李煜题签与历代帝王藏家朱红鉴藏印记。',
+    downloadFilename: 'gemen-art-han-gan-night-shining-white-2k.jpg',
+    source: 'met',
+  },
+  {
+    id: 'cn-guo-xi-old-trees',
+    catalogNo: 'MET 1981.276',
+    titleZh: '树色平远图卷',
+    curatedTitleZh: '树色平远图卷',
+    titleEn: 'Old Trees, Level Distance',
+    artistEn: 'Guo Xi',
+    artistZh: '郭熙（北宋）',
+    year: '北宋 · c. 1080',
+    collection: 'The Metropolitan Museum of Art',
+    collectionZh: '纽约大都会艺术博物馆 · CC0 馆藏',
+    curatorialWing: '中国历代书画 · 北宋平远手卷',
+    medium: '绢本水墨手卷 · Handscroll; ink and color on silk',
+    dimensionsPx: 'Open Access UHD Master',
+    width: 4000,
+    height: 1800,
+    losslessSize: 'Archival Master',
+    losslessFormat: 'Met Open Access Original (CC0)',
+    printDimensionsCm: '35.6 × 104.4 cm (画心)',
+    colors: ['#26211B', '#544B3C', '#897B62', '#B5A588', '#D1C4A8'],
+    thumbnailUrl: 'https://images.metmuseum.org/CRDImages/as/web-large/DP167812_CRD.jpg',
+    imageUrl: 'https://images.metmuseum.org/CRDImages/as/original/DP167812_CRD.jpg',
+    fullTiffUrl: 'https://images.metmuseum.org/CRDImages/as/original/DP167812_CRD.jpg',
+    curatorialIntroZh:
+      '郭熙晚年由宏伟巨碑转向疏朗空灵的抒情杰作。秋水寒林之间，两株盘根错节的古树挺立在低矮沙坡之上，江岸茅亭中隐士正待携琴访友，远处平沙落雁与微茫远山令观者心境豁然开朗。',
+    brushworkAnalysisZh:
+      '放大细察可见古树苍劲盘曲的墨笔皴擦与细若游丝的蟹爪末梢，水天交界处仅以极淡的几道水墨横抹便渲染出秋江浩渺的寒凉之气，与《早春图》形成壮丽与清旷的绝佳对照。',
+    archiveNoteEn:
+      'Painted late in Guo Xi’s career, Old Trees, Level Distance shifts from dramatic vertical peaks to an intimate horizontal vista of autumn water, gnarled foreground pines, and receding mist-veiled hills.',
+    curatorialNote:
+      '郭熙晚年平远山水传世手卷，苍劲古木与浩渺秋江水墨交融，意境清旷空灵。',
+    downloadFilename: 'gemen-art-guo-xi-old-trees-level-distance-2k.jpg',
+    source: 'met',
+  },
+  {
+    id: 'cn-shen-zhou-tiger-hill',
+    catalogNo: 'CMA 1964.371.9',
+    titleZh: '虎丘十二景 · 千顷云',
+    curatedTitleZh: '虎丘十二景 · 千顷云',
+    titleEn: 'The Thousand Acres of Clouds, from Twelve Views of Tiger Hill',
+    artistEn: 'Shen Zhou',
+    artistZh: '沈周（明代）',
+    year: '明代 · 1490 年后',
+    collection: 'The Cleveland Museum of Art',
+    collectionZh: '克利夫兰艺术博物馆 · CC0 馆藏',
+    curatorialWing: '中国历代书画 · 吴门画派',
+    medium: '纸本设色册页 · Album leaf; ink and color on paper',
+    dimensionsPx: '4833 × 3570 px',
+    width: 4833,
+    height: 3570,
+    losslessSize: '52 MB',
+    losslessFormat: '16-bit Archival Master (CC0)',
+    printDimensionsCm: '40.9 × 30.2 cm (300 DPI)',
+    colors: ['#2B2620', '#5E5345', '#8E7F6B', '#B8AA93', '#D9CEBA'],
+    thumbnailUrl: 'https://openaccess-cdn.clevelandart.org/1964.371.9/1964.371.9_web.jpg',
+    imageUrl: 'https://openaccess-cdn.clevelandart.org/1964.371.9/1964.371.9_print.jpg',
+    fullTiffUrl: 'https://openaccess-cdn.clevelandart.org/1964.371.9/1964.371.9_full.tif',
+    curatorialIntroZh:
+      '明代“吴门四家”之首沈周晚年描绘苏州虎丘名胜的经典册页。高士倚栏独立于危亭之中，远眺空蒙云海与连绵丘壑，全画以简驭繁，洋溢着江南文人冲淡平和的林泉诗意。',
+    brushworkAnalysisZh:
+      '放大可细品沈周晚年特有的苍润粗笔：披麻皴圆厚沉着，淡赭与花青点染其间，松针苔点率意而极富金石书法韵味，画面左上自题行书七言诗与朱文方印浑然一体。',
+    archiveNoteEn:
+      'By Shen Zhou, patriarch of the Ming-dynasty Wu School of Suzhou, this album leaf depicts a scholar gazing from a hilltop pavilion across drifting clouds at Tiger Hill, uniting bold brushwork, pale washes, and poetic calligraphy.',
+    curatorialNote:
+      '明代吴门画派开山鼻祖沈周晚年精品册页，笔墨苍润浑厚，诗书画印浑然一体。',
+    downloadFilename: 'gemen-art-shen-zhou-tiger-hill-clouds-2k.jpg',
+    source: 'cma',
+  },
+  {
+    id: 'cn-zhuda-quince',
+    catalogNo: 'PUAM 2008-345',
+    titleZh: '木瓜图轴',
+    curatedTitleZh: '木瓜图轴',
+    titleEn: 'Quince (Mugua)',
+    artistEn: 'Zhu Da (Bada Shanren)',
+    artistZh: '八大山人 · 朱耷（清初）',
+    year: '清代 · 1690',
+    collection: 'Princeton University Art Museum',
+    collectionZh: '普林斯顿大学艺术博物馆 · IIIF 馆藏',
+    curatorialWing: '中国历代书画 · 清初四僧',
+    medium: '纸本设色立轴 · Album leaf mounted as hanging scroll; ink and colors on paper',
+    dimensionsPx: 'Princeton IIIF UHD Master',
+    width: 2400,
+    height: 3200,
+    losslessSize: 'IIIF Master',
+    losslessFormat: 'Princeton Archival IIIF Full',
+    printDimensionsCm: '20.0 × 14.6 cm (画心)',
+    colors: ['#1E1C1A', '#5C4E3C', '#9E8558', '#C6B89D', '#DFD5C3'],
+    thumbnailUrl:
+      'https://media.artmuseum.princeton.edu/iiif/3/collection/STU00243/full/!900,900/0/default.jpg',
+    imageUrl:
+      'https://media.artmuseum.princeton.edu/iiif/3/collection/STU00243/full/!2400,2400/0/default.jpg',
+    fullTiffUrl:
+      'https://media.artmuseum.princeton.edu/iiif/3/collection/STU00243/full/max/0/default.jpg',
+    curatorialIntroZh:
+      '明宗室遗民画家八大山人（朱耷）康熙二十九年（1690）写意极简名品。全幅大面积留白，仅以寥寥数笔孤悬一枚木瓜与几片残叶，却以冷峻孤傲的构图张力道尽身世苍凉与禅意空寂。',
+    brushworkAnalysisZh:
+      '微米缩放可见八大中锋篆籀笔意：果体圆浑饱满而墨色枯润相生，题款“八大山人”四字联缀似“哭之”“笑之”，下方钤印朱砂颗粒与生宣纤维的渗透质感纤毫毕现。',
+    archiveNoteEn:
+      'Painted in 1690 by Ming loyalist monk-painter Zhu Da (Bada Shanren), Quince distills expressive ink painting to stark economy—suspending a single fruit in luminous void alongside his famously cryptic signature.',
+    curatorialNote:
+      '清初四僧八大山人极简写意名作，大面积留白配以篆籀中锋笔意，尽显冷逸孤高气象。',
+    downloadFilename: 'gemen-art-bada-shanren-quince-1690-2k.jpg',
+    source: 'princeton',
   },
 ];

@@ -1,6 +1,15 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
-import { Award, Bookmark, Download, Loader2, Search, X } from 'lucide-react';
+import {
+  Award,
+  Bookmark,
+  ChevronDown,
+  Download,
+  Loader2,
+  ScrollText,
+  Search,
+  X,
+} from 'lucide-react';
 import {
   COLLECTION_CATEGORIES,
   GLOBAL_OVERVIEW_INTRO,
@@ -10,9 +19,13 @@ import {
   type CollectionCategoryId,
 } from '../data/artworks';
 import {
+  EASTERN_MASTER_INDEX,
+  SUBJECT_INDEX,
+  WESTERN_MASTER_INDEX,
   formatArtistDisplay,
   formatDateZh,
   formatMediumZh,
+  type SearchIndexItem,
 } from '../utils/artDictionary';
 
 interface GalleryViewProps {
@@ -23,6 +36,8 @@ interface GalleryViewProps {
   isOverviewMode: boolean;
   category: CollectionCategoryId;
   searchQuery: string;
+  mappedSearchTerm: string | null;
+  isCrossMuseumSearch: boolean;
   isLoading: boolean;
   isLoadingMore: boolean;
   hasMore: boolean;
@@ -31,6 +46,7 @@ interface GalleryViewProps {
   shortlistCount: number;
   onCategoryChange: (cat: CollectionCategoryId) => void;
   onSearchChange: (q: string) => void;
+  onSelectIndexItem: (item: SearchIndexItem) => void;
   onLoadMore: () => void;
   onRetry: () => void;
   onSelectArtwork: (artwork: Artwork) => void;
@@ -187,6 +203,8 @@ export function GalleryView({
   isOverviewMode,
   category,
   searchQuery,
+  mappedSearchTerm,
+  isCrossMuseumSearch,
   isLoading,
   isLoadingMore,
   hasMore,
@@ -195,12 +213,15 @@ export function GalleryView({
   shortlistCount,
   onCategoryChange,
   onSearchChange,
+  onSelectIndexItem,
   onLoadMore,
   onRetry,
   onSelectArtwork,
   onToggleShortlist,
   onExportShortlist,
 }: GalleryViewProps) {
+  const [isIndexOpen, setIsIndexOpen] = useState(false);
+
   const activeCategory =
     COLLECTION_CATEGORIES.find((c) => c.id === category) || COLLECTION_CATEGORIES[0];
   const activeScope = activeCategory.museumGroup;
@@ -211,8 +232,14 @@ export function GalleryView({
 
   // Dynamic Hero subtitle: global 5-museum overview by default; switches with selected museum/wing or special view
   const heroSubtitle = (() => {
+    if (activeScope === 'global-search' || isCrossMuseumSearch) {
+      return SPECIAL_VIEW_INTROS['global-search'];
+    }
     if (isOverviewMode && category === 'all-paintings') {
       return GLOBAL_OVERVIEW_INTRO;
+    }
+    if (activeScope === 'chinese-art' && category === 'cn-all') {
+      return SPECIAL_VIEW_INTROS['chinese-art'];
     }
     if (activeScope === 'featured') return SPECIAL_VIEW_INTROS.featured;
     if (activeScope === 'shortlist') return SPECIAL_VIEW_INTROS.shortlist;
@@ -222,8 +249,15 @@ export function GalleryView({
     return activeCategory.subtitle;
   })();
 
+  const isChineseArtActive = activeScope === 'chinese-art';
   const isFeaturedActive = category === 'featured';
   const isShortlistActive = category === 'shortlist';
+  const trimmedSearch = searchQuery.trim();
+
+  const handlePickIndexItem = (item: SearchIndexItem) => {
+    onSelectIndexItem(item);
+    setIsIndexOpen(false);
+  };
 
   return (
     <main className="max-w-[1440px] mx-auto px-6 md:px-12 pb-24">
@@ -299,33 +333,73 @@ export function GalleryView({
                 <span>导出选单 JSON</span>
               </button>
             ) : (
-              <div className="relative flex items-center w-full sm:w-60 lg:w-64 border-b border-[#262629] focus-within:border-[#C5A059] transition-colors">
-                <Search className="w-3.5 h-3.5 text-[#8E8E93] shrink-0" strokeWidth={1.5} />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => onSearchChange(e.target.value)}
-                  placeholder="检索大师或画名（Monet、Rembrandt...）"
-                  aria-label="检索馆藏作品"
-                  className="w-full bg-transparent px-2.5 py-2 text-xs text-[#F4F4F0] placeholder:text-[#8E8E93]/70 focus:outline-none"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => onSearchChange('')}
-                    className="p-1 text-[#8E8E93] hover:text-[#F4F4F0] cursor-pointer"
-                    aria-label="清除搜索关键词"
-                  >
-                    <X className="w-3.5 h-3.5" strokeWidth={1.5} />
-                  </button>
-                )}
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <div className="relative flex items-center w-full sm:w-52 lg:w-56 border-b border-[#262629] focus-within:border-[#C5A059] transition-colors">
+                  <Search className="w-3.5 h-3.5 text-[#8E8E93] shrink-0" strokeWidth={1.5} />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => onSearchChange(e.target.value)}
+                    placeholder={
+                      isChineseArtActive
+                        ? '检索书画名家或题材（沈周、山水...）'
+                        : '中英检索大师或题材（莫奈、静物...）'
+                    }
+                    aria-label="中英文检索馆藏作品"
+                    className="w-full bg-transparent px-2.5 py-2 text-xs text-[#F4F4F0] placeholder:text-[#8E8E93]/70 focus:outline-none"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => onSearchChange('')}
+                      className="p-1 text-[#8E8E93] hover:text-[#F4F4F0] cursor-pointer"
+                      aria-label="清除搜索关键词"
+                    >
+                      <X className="w-3.5 h-3.5" strokeWidth={1.5} />
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsIndexOpen((open) => !open)}
+                  aria-expanded={isIndexOpen}
+                  aria-controls="curatorial-master-subject-index"
+                  className={`h-9 px-2.5 border rounded-none text-xs tracking-[0.04em] transition-colors flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer ${
+                    isIndexOpen
+                      ? 'border-[#C5A059] bg-[#141416] text-[#C5A059]'
+                      : 'border-[#262629] bg-transparent text-[#8E8E93] hover:border-[#3E3E44] hover:text-[#F4F4F0]'
+                  }`}
+                >
+                  <span>大师 · 题材</span>
+                  <ChevronDown
+                    className={`w-3 h-3 transition-transform duration-200 ${
+                      isIndexOpen ? 'rotate-180' : ''
+                    }`}
+                    strokeWidth={1.5}
+                  />
+                </button>
               </div>
             )}
 
             <span className="hidden sm:block h-4 w-px bg-[#262629] shrink-0" aria-hidden="true" />
 
             {/* Independent Curatorial Entries separated from the 5-museum nav */}
-            <div className="flex items-center gap-2 shrink-0" aria-label="策展功能入口">
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0" aria-label="策展功能入口">
+              <button
+                type="button"
+                onClick={() => onCategoryChange('cn-all')}
+                aria-pressed={isChineseArtActive}
+                className={`h-9 px-3 border rounded-none text-xs tracking-[0.04em] transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                  isChineseArtActive
+                    ? 'border-[#C5A059] bg-[#141416] text-[#C5A059]'
+                    : 'border-[#262629] bg-transparent text-[#F4F4F0]/85 hover:border-[#C5A059]/70 hover:text-[#C5A059]'
+                }`}
+              >
+                <ScrollText className="w-3.5 h-3.5" strokeWidth={1.5} />
+                <span>中国历代书画</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => onCategoryChange('featured')}
@@ -355,11 +429,53 @@ export function GalleryView({
                   strokeWidth={1.5}
                   fill={isShortlistActive ? 'currentColor' : 'none'}
                 />
-                <span>我的策展选单 ({shortlistCount})</span>
+                <span>策展选单 ({shortlistCount})</span>
               </button>
             </div>
           </div>
         </div>
+
+        {/* Collapsible Minimalist Master & Subject Typographic Index Drawer (zero pills) */}
+        {isIndexOpen && (
+          <div
+            id="curatorial-master-subject-index"
+            className="border-t border-[#262629]/80 bg-[#141416]/55 px-4 sm:px-5 py-4 space-y-3"
+          >
+            {[
+              { title: '西方大师', items: WESTERN_MASTER_INDEX },
+              { title: '东方名家', items: EASTERN_MASTER_INDEX },
+              { title: '经典题材', items: SUBJECT_INDEX },
+            ].map((row) => (
+              <div
+                key={row.title}
+                className="flex flex-col sm:flex-row sm:items-baseline gap-y-1.5 gap-x-6"
+              >
+                <span className="w-16 shrink-0 text-[11px] tracking-[0.1em] text-[#8E8E93]/75">
+                  {row.title}
+                </span>
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                  {row.items.map((item) => {
+                    const isSelected = trimmedSearch === item.queryZh;
+                    return (
+                      <button
+                        key={`${row.title}-${item.label}`}
+                        type="button"
+                        onClick={() => handlePickIndexItem(item)}
+                        className={`text-xs transition-colors whitespace-nowrap cursor-pointer ${
+                          isSelected
+                            ? 'text-[#C5A059] underline underline-offset-4 decoration-[#C5A059]/60'
+                            : 'text-[#F4F4F0]/80 hover:text-[#C5A059]'
+                        }`}
+                      >
+                        {item.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
 
         {/* Row 2: Quiet Department Sub-Navigation (shown when an active museum has multiple wings) */}
         {subCategories.length > 1 && (
@@ -395,7 +511,38 @@ export function GalleryView({
       </section>
 
       {/* Gallery Grid / Loading / Empty / Error States */}
-      <section aria-label="馆藏画作列表" className="pt-12 md:pt-14">
+      <section aria-label="馆藏画作列表" className="pt-10 md:pt-12">
+        {trimmedSearch && (
+          <div className="mb-8 pb-3.5 border-b border-[#262629] flex flex-wrap items-center justify-between gap-3 text-xs text-[#8E8E93]">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 tabular-nums">
+              <span>
+                当前检索「<span className="text-[#F4F4F0]">{trimmedSearch}</span>」
+              </span>
+              {mappedSearchTerm && (
+                <span className="text-[#C5A059]">→ 语义映射 {mappedSearchTerm}</span>
+              )}
+              {isCrossMuseumSearch && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>跨四馆联合检索</span>
+                </>
+              )}
+              {!isLoading && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>共 {totalCount.toLocaleString()} 件</span>
+                </>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => onSearchChange('')}
+              className="text-xs text-[#8E8E93] hover:text-[#C5A059] transition-colors cursor-pointer"
+            >
+              清除检索
+            </button>
+          </div>
+        )}
         {isLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10 lg:gap-12">
             {Array.from({ length: 6 }).map((_, i) => (
@@ -433,7 +580,7 @@ export function GalleryView({
             <p className="text-xs text-[#8E8E93] mt-2 max-w-md mx-auto leading-relaxed">
               {category === 'shortlist'
                 ? '浏览五大美术馆展厅时，点击任意画作右上角的书签按钮即可将其收入您的专属策展选单。'
-                : '可尝试使用英文大师姓名检索（如 Monet、Van Gogh、Rembrandt、Turner、Hokusai），或切换回全部油画馆藏。'}
+                : '可尝试中英文大师姓名或经典题材检索（如 莫奈、伦勃朗、沈周、静物、山水），或打开上方「大师 · 题材」快捷索引。'}
             </p>
             <button
               type="button"

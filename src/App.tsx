@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import {
+  CHINESE_CURATED_ARTWORKS,
   COLLECTION_CATEGORIES,
   FEATURED_ARTWORKS,
   MUSEUM_GROUPS,
@@ -13,6 +14,7 @@ import { GalleryView } from './components/GalleryView';
 import { MicroscopicViewer } from './components/MicroscopicViewer';
 import { PatronageModal } from './components/PatronageModal';
 import { Toast, type ToastMessage } from './components/Toast';
+import { translateSearchQuery, type SearchIndexItem } from './utils/artDictionary';
 
 const SHORTLIST_STORAGE_KEY = 'gemen_art_shortlist_v1';
 const PAGE_SIZE = 24;
@@ -65,6 +67,17 @@ export default function App() {
   const abortRef = useRef<AbortController | null>(null);
 
   const shortlistIds = useMemo(() => new Set(shortlist.map((item) => item.id)), [shortlist]);
+
+  const translatedSearch = useMemo(
+    () => translateSearchQuery(debouncedQuery),
+    [debouncedQuery]
+  );
+
+  // When searching directly from the global overview, fan out across all 4 fast museums automatically
+  const effectiveFetchCategory: CollectionCategoryId =
+    isOverviewMode && category === 'all-paintings' && debouncedQuery
+      ? 'global-search'
+      : category;
 
   const aggregateCatalogTotal = useMemo(
     () => Object.values(museumTotals).reduce((sum, count) => sum + count, 0),
@@ -200,7 +213,7 @@ export default function App() {
 
   // Trigger initial load whenever category or debounced search changes
   useEffect(() => {
-    if (category === 'featured' || category === 'shortlist') {
+    if (category === 'featured' || category === 'shortlist' || category === 'cn-curated') {
       setIsLoading(false);
       setIsLoadingMore(false);
       setFetchError(null);
@@ -208,21 +221,26 @@ export default function App() {
     }
     setArchiveItems([]);
     setArchiveSkip(0);
-    fetchArchivePage(category, debouncedQuery, 0, false);
-  }, [category, debouncedQuery, retryCounter, fetchArchivePage]);
+    fetchArchivePage(effectiveFetchCategory, translatedSearch.apiQuery, 0, false);
+  }, [category, effectiveFetchCategory, translatedSearch.apiQuery, retryCounter, fetchArchivePage]);
 
   // Compute displayed artworks and total count cleanly per category
   const { displayedArtworks, displayedTotal, hasMore } = useMemo(() => {
     const qLower = debouncedQuery.toLowerCase();
+    const mappedLower = translatedSearch.apiQuery.toLowerCase();
+    const matchesLocal = (text: string) => {
+      const target = text.toLowerCase();
+      return target.includes(qLower) || (mappedLower !== '' && target.includes(mappedLower));
+    };
 
     if (category === 'featured') {
       const filtered = qLower
         ? FEATURED_ARTWORKS.filter(
             (a) =>
-              (a.curatedTitleZh || a.titleZh).toLowerCase().includes(qLower) ||
-              a.titleEn.toLowerCase().includes(qLower) ||
-              a.artistEn.toLowerCase().includes(qLower) ||
-              a.artistZh.toLowerCase().includes(qLower)
+              matchesLocal(a.curatedTitleZh || a.titleZh) ||
+              matchesLocal(a.titleEn) ||
+              matchesLocal(a.artistEn) ||
+              matchesLocal(a.artistZh)
           )
         : FEATURED_ARTWORKS;
       return {
@@ -232,11 +250,51 @@ export default function App() {
       };
     }
 
-    if (category === 'shortlist') {
+    if (category === 'cn-curated') {
+      const filtered = qLower
+        ? CHINESE_CURATED_ARTWORKS.filter(
+            (a) =>
+              matchesLocal(a.curatedTitleZh || a.titleZh) ||
+              matchesLocal(a.titleEn) ||
+              matchesLocal(a.artistEn) ||
+              matchesLocal(a.artistZh) ||
+              matchesLocal(a.year)
+          )
+        : CHINESE_CURATED_ARTWORKS;
       return {
-        displayedArtworks: shortlist,
-        displayedTotal: shortlist.length,
+        displayedArtworks: filtered,
+        displayedTotal: filtered.length,
         hasMore: false,
+      };
+    }
+
+    if (category === 'shortlist') {
+      const filtered = qLower
+        ? shortlist.filter(
+            (a) =>
+              matchesLocal(a.curatedTitleZh || a.titleZh) ||
+              matchesLocal(a.titleEn) ||
+              matchesLocal(a.artistEn) ||
+              matchesLocal(a.artistZh)
+          )
+        : shortlist;
+      return {
+        displayedArtworks: filtered,
+        displayedTotal: filtered.length,
+        hasMore: false,
+      };
+    }
+
+    // For "cn-all" with no search filter, lead with our 7 bilingual curated Chinese masterpieces
+    if (category === 'cn-all' && !qLower) {
+      const curatedIds = new Set(CHINESE_CURATED_ARTWORKS.map((w) => w.catalogNo));
+      const dedupedArchive = archiveItems.filter((w) => !curatedIds.has(w.catalogNo));
+      const combined = [...CHINESE_CURATED_ARTWORKS, ...dedupedArchive];
+      return {
+        displayedArtworks: combined,
+        displayedTotal:
+          archiveTotal > 0 ? archiveTotal + CHINESE_CURATED_ARTWORKS.length : combined.length,
+        hasMore: archiveSkip < archiveTotal,
       };
     }
 
@@ -255,7 +313,15 @@ export default function App() {
       displayedTotal: archiveTotal,
       hasMore: archiveSkip < archiveTotal,
     };
-  }, [category, debouncedQuery, shortlist, archiveItems, archiveTotal, archiveSkip]);
+  }, [
+    category,
+    debouncedQuery,
+    translatedSearch.apiQuery,
+    shortlist,
+    archiveItems,
+    archiveTotal,
+    archiveSkip,
+  ]);
 
   // Lock body scroll when full-screen viewer or modal is open
   useEffect(() => {
@@ -281,7 +347,28 @@ export default function App() {
   const handleCategoryChange = useCallback((cat: CollectionCategoryId) => {
     setCategory(cat);
     setIsOverviewMode(false);
-    if (cat === 'shortlist') setSearchQuery('');
+    if (cat === 'shortlist') {
+      setSearchQuery('');
+      setDebouncedQuery('');
+    }
+  }, []);
+
+  const handleSearchChange = useCallback(
+    (nextQuery: string) => {
+      setSearchQuery(nextQuery);
+      if (!nextQuery.trim() && category === 'global-search') {
+        setCategory('all-paintings');
+        setIsOverviewMode(true);
+      }
+    },
+    [category]
+  );
+
+  const handleSelectIndexItem = useCallback((item: SearchIndexItem) => {
+    setCategory(item.targetCategory);
+    setIsOverviewMode(false);
+    setSearchQuery(item.queryZh);
+    setDebouncedQuery(item.queryZh);
   }, []);
 
   const handleToggleShortlist = useCallback(
@@ -337,8 +424,15 @@ export default function App() {
 
   const handleLoadMore = useCallback(() => {
     if (isLoadingMore || !hasMore) return;
-    fetchArchivePage(category, debouncedQuery, archiveSkip, true);
-  }, [isLoadingMore, hasMore, fetchArchivePage, category, debouncedQuery, archiveSkip]);
+    fetchArchivePage(effectiveFetchCategory, translatedSearch.apiQuery, archiveSkip, true);
+  }, [
+    isLoadingMore,
+    hasMore,
+    fetchArchivePage,
+    effectiveFetchCategory,
+    translatedSearch.apiQuery,
+    archiveSkip,
+  ]);
 
   return (
     <div className="min-h-screen bg-[#0B0B0C] text-[#F4F4F0] font-sans">
@@ -352,6 +446,8 @@ export default function App() {
         isOverviewMode={isOverviewMode}
         category={category}
         searchQuery={searchQuery}
+        mappedSearchTerm={translatedSearch.mappedFromZh ? translatedSearch.apiQuery : null}
+        isCrossMuseumSearch={effectiveFetchCategory === 'global-search'}
         isLoading={isLoading}
         isLoadingMore={isLoadingMore}
         hasMore={hasMore}
@@ -359,7 +455,8 @@ export default function App() {
         shortlistIds={shortlistIds}
         shortlistCount={shortlist.length}
         onCategoryChange={handleCategoryChange}
-        onSearchChange={setSearchQuery}
+        onSearchChange={handleSearchChange}
+        onSelectIndexItem={handleSelectIndexItem}
         onLoadMore={handleLoadMore}
         onRetry={() => setRetryCounter((c) => c + 1)}
         onSelectArtwork={(artwork) => setSelectedArtwork(artwork)}

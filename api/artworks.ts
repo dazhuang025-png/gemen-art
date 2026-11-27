@@ -16,8 +16,9 @@ const MET_OBJECT_BASE = 'https://collectionapi.metmuseum.org/public/collection/v
 const SMK_API_BASE = 'https://api.smk.dk/api/v1/art/search/';
 const VAM_API_BASE = 'https://api.vam.ac.uk/v2/objects/search';
 const RIJKS_SEARCH_BASE = 'https://data.rijksmuseum.nl/search/collection';
+const PRINCETON_API_BASE = 'https://data.artmuseum.princeton.edu/search';
 
-const ALLOWED_TYPES = new Set(['Painting', 'Print', 'Drawing']);
+const ALLOWED_TYPES = new Set(['Painting', 'Print', 'Drawing', 'Calligraphy']);
 
 const ALLOWED_DEPARTMENTS = new Set([
   'European Painting and Sculpture',
@@ -122,6 +123,183 @@ function interleaveItems<A, B>(first: A[], second: B[]): Array<A | B> {
     if (i < second.length) result.push(second[i]);
   }
   return result;
+}
+
+function interleaveThree<A, B, C>(a: A[], b: B[], c: C[]): Array<A | B | C> {
+  const result: Array<A | B | C> = [];
+  const maxLen = Math.max(a.length, b.length, c.length);
+  for (let i = 0; i < maxLen; i++) {
+    if (i < a.length) result.push(a[i]);
+    if (i < b.length) result.push(b[i]);
+    if (i < c.length) result.push(c[i]);
+  }
+  return result;
+}
+
+function interleaveFour<A, B, C, D>(
+  a: A[],
+  b: B[],
+  c: C[],
+  d: D[]
+): Array<A | B | C | D> {
+  const result: Array<A | B | C | D> = [];
+  const maxLen = Math.max(a.length, b.length, c.length, d.length);
+  for (let i = 0; i < maxLen; i++) {
+    if (i < a.length) result.push(a[i]);
+    if (i < b.length) result.push(b[i]);
+    if (i < c.length) result.push(c[i]);
+    if (i < d.length) result.push(d[i]);
+  }
+  return result;
+}
+
+interface PrincetonHitSource {
+  objectid?: number;
+  objectnumber?: string;
+  displaytitle?: string;
+  displaymaker?: string | null;
+  displaydate?: string | null;
+  medium?: string | null;
+  dimensions?: string | null;
+  creditline?: string | null;
+  primaryimage?: string[] | null;
+}
+
+const PRINCETON_ALLOW_MEDIUM =
+  /scroll|album|fan|silk|paper|calligraphy|painting|ink\s+on|ink\s+and\s+colou?r/i;
+const PRINCETON_REJECT_MEDIUM =
+  /ink\s*cake|inkstone|ceramic|porcelain|stoneware|earthenware|jade|bronze|lacquer|ivory|bamboo\s+carv|wood\s+carv|textile|robe|snuff\s+bottle/i;
+
+function parsePrincetonMaker(rawMaker: string | null | undefined): {
+  artistEn: string;
+  artistZh: string;
+} {
+  const raw = (rawMaker || '').split('|')[0]?.trim() || '';
+  if (!raw) return { artistEn: 'Unknown', artistZh: '' };
+
+  const cjkMatch = raw.match(/[\u4e00-\u9fff\u3400-\u4dbf]{2,6}/);
+  const embeddedZh = cjkMatch ? cjkMatch[0] : '';
+
+  const cleanEn = raw
+    .replace(/[\u4e00-\u9fff\u3400-\u4dbf]+/g, ' ')
+    .replace(/,?\s*\d{3,4}\s*[–-]\s*\d{3,4}.*$/, '')
+    .replace(/,?\s*(active|attributed to|Qing|Ming|Yuan|Song|Tang|painter|calligrapher|carving agent).*$/i, '')
+    .replace(/\s+/g, ' ')
+    .replace(/,\s*$/, '')
+    .trim();
+
+  const artistEn = cleanEn || 'Unknown';
+  const artistZh = embeddedZh || matchMasterZh(artistEn);
+  return { artistEn, artistZh };
+}
+
+function transformPrincetonHit(src: PrincetonHitSource, subWing: string) {
+  const iiifBase = Array.isArray(src.primaryimage) ? src.primaryimage[0] : '';
+  if (!iiifBase || !iiifBase.startsWith('https://media.artmuseum.princeton.edu/')) return null;
+
+  const medium = (src.medium || '').trim();
+  if (!medium || PRINCETON_REJECT_MEDIUM.test(medium) || !PRINCETON_ALLOW_MEDIUM.test(medium)) {
+    return null;
+  }
+
+  const title = (src.displaytitle || 'Untitled').trim();
+  const { artistEn, artistZh } = parsePrincetonMaker(src.displaymaker);
+  const year = (src.displaydate || '年代待考').trim();
+  const id = src.objectid ? String(src.objectid) : sanitizeFilename(src.objectnumber || title);
+  const catalogNo = src.objectnumber || `PUAM-${id}`;
+  const slug = sanitizeFilename(title.toLowerCase()).replace(/\.+$/, '');
+
+  const thumbUrl = `${iiifBase}/full/!900,900/0/default.jpg`;
+  const viewerUrl = `${iiifBase}/full/!2400,2400/0/default.jpg`;
+  const fullUrl = `${iiifBase}/full/max/0/default.jpg`;
+
+  const provenance = [
+    src.displaymaker,
+    src.dimensions?.replace(/\r?\n/g, ' · '),
+    src.creditline,
+  ]
+    .filter(Boolean)
+    .join('. ');
+
+  return {
+    id: `princeton-${id}`,
+    catalogNo,
+    titleZh: title,
+    titleEn: title,
+    isUntranslated: true,
+    curatorialWing: subWing,
+    artistEn,
+    artistZh,
+    year,
+    collection: 'Princeton University Art Museum',
+    collectionZh: '普林斯顿大学艺术博物馆 · 中国书画',
+    department: 'Asian Art',
+    medium,
+    dimensionsPx: 'Princeton IIIF UHD Master',
+    width: 3000,
+    height: 2400,
+    losslessSize: 'IIIF Master',
+    losslessFormat: 'Princeton Archival IIIF Full',
+    printDimensionsCm: src.dimensions
+      ? src.dimensions.split(/\r?\n/)[0].slice(0, 42)
+      : 'Museum Print Grade',
+    colors: [] as string[],
+    thumbnailUrl: thumbUrl,
+    imageUrl: viewerUrl,
+    fullTiffUrl: fullUrl,
+    curatorialNote:
+      provenance.length >= 48
+        ? provenance
+        : '收录自普林斯顿大学艺术博物馆（Princeton University Art Museum）亚洲书画开放数字馆藏，支持官方 IIIF 超高清微米级检视。',
+    downloadFilename: `gemen-art-princeton-${slug || id}-2k.jpg`,
+    source: 'princeton' as const,
+  };
+}
+
+async function fetchPrincetonChineseArtworks(opts: {
+  q: string;
+  subWing: string;
+  skip: number;
+  limit: number;
+}) {
+  const safeLimit = Math.max(1, Math.min(24, opts.limit));
+  const fetchSize = Math.min(36, safeLimit * 2 + 4);
+  const params = new URLSearchParams({
+    q: opts.q,
+    type: 'artobjects',
+    size: String(fetchSize),
+    from: String(opts.skip),
+  });
+
+  const upstream = await fetch(`${PRINCETON_API_BASE}?${params.toString()}`, {
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(7000),
+  });
+  if (!upstream.ok) {
+    throw new Error(`Princeton archive failed (${upstream.status})`);
+  }
+
+  const json = (await upstream.json()) as {
+    hits?: {
+      total?: number | { value?: number };
+      hits?: Array<{ _source?: PrincetonHitSource }>;
+    };
+  };
+
+  const totalRaw = json.hits?.total;
+  const total = typeof totalRaw === 'number' ? totalRaw : totalRaw?.value ?? 0;
+
+  const items = (json.hits?.hits || [])
+    .map((h) => (h._source ? transformPrincetonHit(h._source, opts.subWing) : null))
+    .filter((item): item is NonNullable<typeof item> => item !== null)
+    .slice(0, safeLimit);
+
+  return {
+    total,
+    skip: opts.skip,
+    limit: safeLimit,
+    items,
+  };
 }
 
 function stripHtml(raw: unknown): string {
@@ -890,6 +1068,157 @@ export default async function handler(req: VercelReq, res: VercelRes) {
     const rawDeptId = queryString(req.query.departmentId).trim();
     const skip = Math.max(0, Math.min(10000, parseInt(queryString(req.query.skip) || '0', 10) || 0));
     const limit = Math.max(1, Math.min(48, parseInt(queryString(req.query.limit) || '24', 10) || 24));
+
+    if (source === 'global-search') {
+      const perSource = Math.max(2, Math.ceil(limit / 4));
+      const perSkip = Math.floor(skip / 4);
+      const isPrintQuery = /\b(hokusai|hiroshige|utamaro|durer|dürer|ukiyo-e|etching|engraving|woodcut|print)\b/i.test(
+        rawQ
+      );
+
+      const [cmaSettled, smkSettled, vamSettled, metSettled] = await Promise.allSettled([
+        fetchCmaArtworks({
+          q: rawQ,
+          type: isPrintQuery ? 'Print' : 'Painting',
+          department: '',
+          skip: perSkip,
+          limit: perSource,
+        }),
+        fetchSmkArtworks({
+          q: rawQ,
+          objectName: isPrintQuery ? 'drawing' : 'painting',
+          skip: perSkip,
+          limit: perSource,
+        }),
+        fetchVamArtworks({
+          q: rawQ,
+          objectType: isPrintQuery ? 'print' : 'painting',
+          skip: perSkip,
+          limit: perSource,
+        }),
+        fetchMetArtworks({
+          q: rawQ || 'painting',
+          departmentId: '',
+          skip: perSkip,
+          limit: Math.min(6, perSource),
+        }),
+      ]);
+
+      const cmaData = cmaSettled.status === 'fulfilled' ? cmaSettled.value : null;
+      const smkData = smkSettled.status === 'fulfilled' ? smkSettled.value : null;
+      const vamData = vamSettled.status === 'fulfilled' ? vamSettled.value : null;
+      const metData = metSettled.status === 'fulfilled' ? metSettled.value : null;
+
+      if (!cmaData && !smkData && !vamData && !metData) {
+        res.status(502).json({ error: 'Global cross-museum search unavailable' });
+        return;
+      }
+
+      res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate=3600');
+      res.status(200).json({
+        total:
+          (cmaData?.total ?? 0) +
+          (smkData?.total ?? 0) +
+          (vamData?.total ?? 0) +
+          (metData?.total ?? 0),
+        skip,
+        limit,
+        items: interleaveFour(
+          cmaData?.items ?? [],
+          smkData?.items ?? [],
+          vamData?.items ?? [],
+          metData?.items ?? []
+        ),
+      });
+      return;
+    }
+
+    if (source === 'chinese-aggregate') {
+      const subType = rawType.toLowerCase();
+      const perSource = Math.max(3, Math.ceil(limit / 3));
+      const perSkip = Math.floor(skip / 3);
+
+      let cmaType = 'Painting';
+      let cmaQuery = rawQ;
+      let princetonQuery = rawQ ? `chinese ${rawQ} scroll` : 'chinese painting scroll ink';
+      let metQuery = rawQ ? `China ${rawQ}` : 'China painting scroll';
+      let wingLabel = '中国历代书画';
+
+      if (subType === 'song') {
+        cmaQuery = rawQ ? `${rawQ} Song` : 'Song';
+        princetonQuery = rawQ ? `chinese Song ${rawQ} scroll` : 'chinese Song dynasty scroll painting';
+        metQuery = rawQ ? `China Song ${rawQ}` : 'Song dynasty painting';
+        wingLabel = '中国历代书画 · 唐宋名迹';
+      } else if (subType === 'ming-qing') {
+        cmaQuery = rawQ ? `${rawQ} Ming` : 'Ming';
+        princetonQuery = rawQ ? `chinese Ming ${rawQ} scroll` : 'chinese Ming Qing hanging scroll ink';
+        metQuery = rawQ ? `China Ming ${rawQ}` : 'Ming Qing Chinese painting';
+        wingLabel = '中国历代书画 · 元明清画';
+      } else if (subType === 'calligraphy') {
+        cmaType = 'Calligraphy';
+        cmaQuery = rawQ;
+        princetonQuery = rawQ ? `chinese calligraphy ${rawQ}` : 'chinese calligraphy scroll ink';
+        metQuery = rawQ ? `China calligraphy ${rawQ}` : 'China calligraphy';
+        wingLabel = '中国历代书画 · 历代法书';
+      }
+
+      const [cmaSettled, princetonSettled, metSettled] = await Promise.allSettled([
+        fetchCmaArtworks({
+          q: cmaQuery,
+          type: cmaType,
+          department: 'Chinese Art',
+          skip: perSkip,
+          limit: perSource,
+        }),
+        fetchPrincetonChineseArtworks({
+          q: princetonQuery,
+          subWing: wingLabel,
+          skip: perSkip,
+          limit: perSource,
+        }),
+        fetchMetArtworks({
+          q: metQuery,
+          departmentId: '6',
+          skip: perSkip,
+          limit: Math.min(7, perSource),
+        }),
+      ]);
+
+      const cmaData = cmaSettled.status === 'fulfilled' ? cmaSettled.value : null;
+      const princetonData = princetonSettled.status === 'fulfilled' ? princetonSettled.value : null;
+      const metData = metSettled.status === 'fulfilled' ? metSettled.value : null;
+
+      if (!cmaData && !princetonData && !metData) {
+        res.status(502).json({ error: 'Chinese Art aggregate archive unavailable' });
+        return;
+      }
+
+      const taggedCma = (cmaData?.items ?? []).map((item) => ({
+        ...item,
+        curatorialWing: wingLabel,
+      }));
+      const taggedMet = (metData?.items ?? [])
+        .filter(
+          (item) =>
+            !/\b(japan|japanese|edo|meiji|momoyama|heian|kamakura)\b/i.test(
+              `${item.artistEn} ${item.titleEn} ${item.curatorialNote}`
+            )
+        )
+        .map((item) => ({
+          ...item,
+          curatorialWing: wingLabel,
+          collectionZh: '纽约大都会 · 中国书画',
+        }));
+
+      res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate=3600');
+      res.status(200).json({
+        total: (cmaData?.total ?? 0) + (princetonData?.total ?? 0) + (metData?.total ?? 0),
+        skip,
+        limit,
+        items: interleaveThree(taggedCma, princetonData?.items ?? [], taggedMet),
+      });
+      return;
+    }
 
     if (source === 'european-masters') {
       const rijksLimit = Math.min(8, Math.max(4, Math.floor(limit * 0.4)));

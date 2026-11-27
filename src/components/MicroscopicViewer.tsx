@@ -625,6 +625,12 @@ export function MicroscopicViewer({
               <span className="text-[#8E8E93] text-xs">·</span>
               <span className="text-xs text-[#C5A059] tabular-nums">{dateDisplay}</span>
             </div>
+            {artwork.width / Math.max(1, artwork.height) >= 2.0 &&
+              /手卷|handscroll|scroll/i.test(`${artwork.medium} ${artwork.titleZh}`) && (
+                <p className="mt-3 text-[11px] text-[#C5A059]/90 tracking-[0.04em] border-l border-[#C5A059]/50 pl-2.5">
+                  长卷形制 · 建议放大后自右向左平推展卷赏阅
+                </p>
+              )}
           </div>
 
           {/* Archival Specs List */}
