@@ -18,6 +18,15 @@ import { translateSearchQuery, type SearchIndexItem } from './utils/artDictionar
 
 const SHORTLIST_STORAGE_KEY = 'gemen_art_shortlist_v1';
 const PAGE_SIZE = 24;
+const CLIENT_CACHE_TTL_MS = 10 * 60 * 1000;
+
+interface CachedArchivePage {
+  expiresAt: number;
+  total: number;
+  items: Artwork[];
+}
+
+const clientArchiveCache = new Map<string, CachedArchivePage>();
 
 function loadShortlist(): Artwork[] {
   try {
@@ -119,9 +128,15 @@ export default function App() {
     };
   }, []);
 
-  // Fetch open archive pages from our Express/Vercel backend proxy
+  // Fetch open archive pages from our Express/Vercel backend proxy (with client-side session cache)
   const fetchArchivePage = useCallback(
-    async (catId: CollectionCategoryId, q: string, skip: number, append: boolean) => {
+    async (
+      catId: CollectionCategoryId,
+      q: string,
+      skip: number,
+      append: boolean,
+      bypassCache = false
+    ) => {
       const catDef = COLLECTION_CATEGORIES.find((c) => c.id === catId);
       if (!catDef || !catDef.apiSource) {
         setIsLoading(false);
@@ -133,10 +148,41 @@ export default function App() {
       if (abortRef.current) {
         abortRef.current.abort();
       }
-      const controller = new AbortController();
-      abortRef.current = controller;
 
       const limit = catDef.pageSize ?? PAGE_SIZE;
+      const params = new URLSearchParams({
+        source: catDef.apiSource,
+        skip: String(skip),
+        limit: String(limit),
+      });
+      if (catDef.apiType) params.set('type', catDef.apiType);
+      if (catDef.apiDepartment) params.set('department', catDef.apiDepartment);
+      if (catDef.apiDepartmentId) params.set('departmentId', catDef.apiDepartmentId);
+      if (q) params.set('q', q);
+
+      const queryKey = params.toString();
+
+      // Serve immediately from client memory cache when switching back to a visited wing
+      if (!bypassCache) {
+        const cached = clientArchiveCache.get(queryKey);
+        if (cached && cached.expiresAt > Date.now()) {
+          setArchiveTotal(cached.total);
+          setArchiveSkip(skip + limit);
+          setArchiveItems((prev) => {
+            if (!append) return cached.items;
+            const seen = new Set(prev.map((a) => a.id));
+            const fresh = cached.items.filter((a) => !seen.has(a.id));
+            return [...prev, ...fresh];
+          });
+          setFetchError(null);
+          setIsLoading(false);
+          setIsLoadingMore(false);
+          return;
+        }
+      }
+
+      const controller = new AbortController();
+      abortRef.current = controller;
 
       if (append) {
         setIsLoadingMore(true);
@@ -146,17 +192,7 @@ export default function App() {
       }
 
       try {
-        const params = new URLSearchParams({
-          source: catDef.apiSource,
-          skip: String(skip),
-          limit: String(limit),
-        });
-        if (catDef.apiType) params.set('type', catDef.apiType);
-        if (catDef.apiDepartment) params.set('department', catDef.apiDepartment);
-        if (catDef.apiDepartmentId) params.set('departmentId', catDef.apiDepartmentId);
-        if (q) params.set('q', q);
-
-        const res = await fetch(`/api/artworks?${params.toString()}`, {
+        const res = await fetch(`/api/artworks?${queryKey}`, {
           signal: controller.signal,
         });
         if (!res.ok) {
@@ -167,6 +203,16 @@ export default function App() {
           skip: number;
           items: Artwork[];
         };
+
+        if (clientArchiveCache.size >= 80) {
+          const oldest = clientArchiveCache.keys().next().value;
+          if (oldest) clientArchiveCache.delete(oldest);
+        }
+        clientArchiveCache.set(queryKey, {
+          expiresAt: Date.now() + CLIENT_CACHE_TTL_MS,
+          total: data.total,
+          items: data.items,
+        });
 
         setArchiveTotal(data.total);
         setArchiveSkip(skip + limit);
@@ -221,7 +267,13 @@ export default function App() {
     }
     setArchiveItems([]);
     setArchiveSkip(0);
-    fetchArchivePage(effectiveFetchCategory, translatedSearch.apiQuery, 0, false);
+    fetchArchivePage(
+      effectiveFetchCategory,
+      translatedSearch.apiQuery,
+      0,
+      false,
+      retryCounter > 0
+    );
   }, [category, effectiveFetchCategory, translatedSearch.apiQuery, retryCounter, fetchArchivePage]);
 
   // Compute displayed artworks and total count cleanly per category

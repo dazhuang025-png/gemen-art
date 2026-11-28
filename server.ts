@@ -1491,6 +1491,11 @@ async function startServer() {
     }
   });
 
+  const imageProxyCache = new Map<string, { contentType: string; buffer: Buffer }>();
+  let imageProxyCacheBytes = 0;
+  const MAX_IMAGE_CACHE_BYTES = 36 * 1024 * 1024;
+  const MAX_SINGLE_CACHED_IMAGE = 8 * 1024 * 1024;
+
   app.get('/api/image-proxy', async (req, res) => {
     try {
       const rawUrl = typeof req.query.url === 'string' ? req.query.url : '';
@@ -1509,8 +1514,30 @@ async function startServer() {
         return;
       }
 
-      const upstream = await fetch(parsed.toString(), {
+      const normalizedUrl = parsed.toString();
+      const cachedImage = imageProxyCache.get(normalizedUrl);
+      if (cachedImage) {
+        // Refresh LRU position
+        imageProxyCache.delete(normalizedUrl);
+        imageProxyCache.set(normalizedUrl, cachedImage);
+        res.setHeader('Content-Type', cachedImage.contentType);
+        res.setHeader(
+          'Cache-Control',
+          'public, max-age=604800, stale-while-revalidate=86400, immutable'
+        );
+        if (rawDownload) {
+          res.setHeader(
+            'Content-Disposition',
+            `attachment; filename="${sanitizeFilename(rawDownload)}"`
+          );
+        }
+        res.send(cachedImage.buffer);
+        return;
+      }
+
+      const upstream = await fetch(normalizedUrl, {
         headers: { 'User-Agent': 'GemenArtDigitalMuseum/1.0' },
+        signal: AbortSignal.timeout(15000),
       });
 
       if (!upstream.ok) {
@@ -1519,15 +1546,38 @@ async function startServer() {
       }
 
       const contentType = upstream.headers.get('content-type') || 'image/jpeg';
-      res.setHeader('Content-Type', contentType);
-      res.setHeader('Cache-Control', 'public, max-age=86400');
+      const arrayBuffer = await upstream.arrayBuffer();
+      const buffer = Buffer.from(arrayBuffer);
 
-      if (rawDownload) {
-        res.setHeader('Content-Disposition', `attachment; filename="${sanitizeFilename(rawDownload)}"`);
+      if (buffer.length <= MAX_SINGLE_CACHED_IMAGE) {
+        while (
+          imageProxyCacheBytes + buffer.length > MAX_IMAGE_CACHE_BYTES &&
+          imageProxyCache.size > 0
+        ) {
+          const oldestKey = imageProxyCache.keys().next().value;
+          if (!oldestKey) break;
+          const evicted = imageProxyCache.get(oldestKey);
+          if (evicted) imageProxyCacheBytes -= evicted.buffer.length;
+          imageProxyCache.delete(oldestKey);
+        }
+        imageProxyCache.set(normalizedUrl, { contentType, buffer });
+        imageProxyCacheBytes += buffer.length;
       }
 
-      const arrayBuffer = await upstream.arrayBuffer();
-      res.send(Buffer.from(arrayBuffer));
+      res.setHeader('Content-Type', contentType);
+      res.setHeader(
+        'Cache-Control',
+        'public, max-age=604800, stale-while-revalidate=86400, immutable'
+      );
+
+      if (rawDownload) {
+        res.setHeader(
+          'Content-Disposition',
+          `attachment; filename="${sanitizeFilename(rawDownload)}"`
+        );
+      }
+
+      res.send(buffer);
     } catch (error) {
       console.error('Image proxy error:', error);
       res.status(502).end();

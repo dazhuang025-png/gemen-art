@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   Award,
@@ -62,6 +62,8 @@ interface ArtworkFrameProps {
   onToggleShortlist: (artwork: Artwork) => void;
 }
 
+const prefetchedImageUrls = new Set<string>();
+
 function ArtworkFrame({
   artwork,
   index,
@@ -69,7 +71,41 @@ function ArtworkFrame({
   onSelect,
   onToggleShortlist,
 }: ArtworkFrameProps) {
+  const [useProxyFallback, setUseProxyFallback] = useState(false);
   const [hasError, setHasError] = useState(false);
+  const hoverTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (hoverTimerRef.current) window.clearTimeout(hoverTimerRef.current);
+    };
+  }, []);
+
+  const primaryThumb = artwork.thumbnailUrl || artwork.imageUrl;
+  const imgSrc = useProxyFallback
+    ? `/api/image-proxy?url=${encodeURIComponent(primaryThumb)}`
+    : primaryThumb;
+
+  const handleWarmHighRes = () => {
+    const hiResUrl = artwork.imageUrl;
+    if (!hiResUrl || hiResUrl === primaryThumb || prefetchedImageUrls.has(hiResUrl)) return;
+    if (hoverTimerRef.current) window.clearTimeout(hoverTimerRef.current);
+    hoverTimerRef.current = window.setTimeout(() => {
+      if (prefetchedImageUrls.size > 40) prefetchedImageUrls.clear();
+      prefetchedImageUrls.add(hiResUrl);
+      const preload = new Image();
+      preload.referrerPolicy = 'no-referrer';
+      preload.decoding = 'async';
+      preload.src = hiResUrl;
+    }, 180);
+  };
+
+  const handleCancelWarm = () => {
+    if (hoverTimerRef.current) {
+      window.clearTimeout(hoverTimerRef.current);
+      hoverTimerRef.current = null;
+    }
+  };
 
   const isCuratedBilingual = Boolean(artwork.curatedTitleZh || artwork.curatorialIntroZh);
   const displayTitle = artwork.curatedTitleZh || artwork.titleZh;
@@ -89,6 +125,8 @@ function ArtworkFrame({
         delay: Math.min(index % 12, 8) * 0.035,
         ease: [0.16, 1, 0.3, 1],
       }}
+      onMouseEnter={handleWarmHighRes}
+      onMouseLeave={handleCancelWarm}
       className="group relative flex flex-col"
     >
       {/* Sharp right-angle museum frame preserving natural aspect ratio */}
@@ -96,16 +134,25 @@ function ArtworkFrame({
         <button
           type="button"
           onClick={() => onSelect(artwork)}
+          onFocus={handleWarmHighRes}
           className="block w-full text-left cursor-pointer focus-visible:outline-1 focus-visible:outline-[#C5A059] focus-visible:outline-offset-[-2px]"
           aria-label={`进入微米级缩放检视：${displayTitle}`}
         >
           {!hasError ? (
             <img
-              src={artwork.thumbnailUrl || artwork.imageUrl}
+              src={imgSrc}
               alt={`${displayTitle} — ${artistDisplay.primary}, ${dateDisplay}`}
               referrerPolicy="no-referrer"
               loading={index < 6 ? 'eager' : 'lazy'}
-              onError={() => setHasError(true)}
+              decoding="async"
+              fetchPriority={index < 3 ? 'high' : 'auto'}
+              onError={() => {
+                if (!useProxyFallback && primaryThumb.startsWith('https://')) {
+                  setUseProxyFallback(true);
+                } else {
+                  setHasError(true);
+                }
+              }}
               className="w-full h-auto block rounded-none transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.02]"
             />
           ) : (
@@ -294,9 +341,9 @@ export function GalleryView({
       {/* 2-Tier Architectural Museum Navigation & Independent Curatorial Utility Bar */}
       <section aria-label="五大美术馆与策展检索" className="border-b border-[#262629]">
         {/* Row 1: Five Museums Main Tabs (Left) + Search & Independent Curatorial Entries (Right) */}
-        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 2xl:gap-5">
           <div
-            className="flex items-center gap-7 md:gap-8 overflow-x-auto py-0.5 -mb-px"
+            className="flex items-center gap-5 md:gap-6 xl:gap-5 2xl:gap-7 overflow-x-auto min-w-0 py-0.5 -mb-px"
             role="tablist"
             aria-label="五大世界级美术馆"
           >
@@ -309,7 +356,7 @@ export function GalleryView({
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => onCategoryChange(group.defaultCategory)}
-                  className={`py-4 text-xs tracking-[0.06em] border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`py-4 text-xs tracking-[0.05em] border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     isActive
                       ? 'border-[#C5A059] text-[#F4F4F0] font-medium'
                       : 'border-transparent text-[#8E8E93] hover:text-[#F4F4F0]'
@@ -322,19 +369,19 @@ export function GalleryView({
           </div>
 
           {/* Right Side: Search Input + Independent Curatorial Entries (镇馆精选 & 我的策展选单) */}
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 sm:gap-4 pb-3.5 xl:pb-0 xl:py-2.5 shrink-0">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 2xl:gap-4 pb-3.5 xl:pb-0 xl:py-2.5 shrink-0">
             {isShortlistActive && shortlistCount > 0 ? (
               <button
                 type="button"
                 onClick={onExportShortlist}
-                className="h-9 px-3.5 border border-[#C5A059] text-[#C5A059] hover:bg-[#C5A059] hover:text-[#0B0B0C] text-xs tracking-[0.04em] rounded-none transition-colors flex items-center gap-2 whitespace-nowrap cursor-pointer"
+                className="h-9 px-3 border border-[#C5A059] text-[#C5A059] hover:bg-[#C5A059] hover:text-[#0B0B0C] text-xs tracking-[0.04em] rounded-none transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" strokeWidth={1.5} />
                 <span>导出选单 JSON</span>
               </button>
             ) : (
               <div className="flex items-center gap-2 w-full sm:w-auto">
-                <div className="relative flex items-center w-full sm:w-52 lg:w-56 border-b border-[#262629] focus-within:border-[#C5A059] transition-colors">
+                <div className="relative flex items-center w-full sm:w-48 xl:w-44 2xl:w-56 border-b border-[#262629] focus-within:border-[#C5A059] transition-colors">
                   <Search className="w-3.5 h-3.5 text-[#8E8E93] shrink-0" strokeWidth={1.5} />
                   <input
                     type="text"
@@ -342,17 +389,17 @@ export function GalleryView({
                     onChange={(e) => onSearchChange(e.target.value)}
                     placeholder={
                       isChineseArtActive
-                        ? '检索书画名家或题材（沈周、山水...）'
-                        : '中英检索大师或题材（莫奈、静物...）'
+                        ? '检索书画名家或题材...'
+                        : '中英检索大师或题材...'
                     }
                     aria-label="中英文检索馆藏作品"
-                    className="w-full bg-transparent px-2.5 py-2 text-xs text-[#F4F4F0] placeholder:text-[#8E8E93]/70 focus:outline-none"
+                    className="w-full min-w-0 bg-transparent px-2 py-2 text-xs text-[#F4F4F0] placeholder:text-[#8E8E93]/70 focus:outline-none"
                   />
                   {searchQuery && (
                     <button
                       type="button"
                       onClick={() => onSearchChange('')}
-                      className="p-1 text-[#8E8E93] hover:text-[#F4F4F0] cursor-pointer"
+                      className="p-1 text-[#8E8E93] hover:text-[#F4F4F0] cursor-pointer shrink-0"
                       aria-label="清除搜索关键词"
                     >
                       <X className="w-3.5 h-3.5" strokeWidth={1.5} />
@@ -365,7 +412,7 @@ export function GalleryView({
                   onClick={() => setIsIndexOpen((open) => !open)}
                   aria-expanded={isIndexOpen}
                   aria-controls="curatorial-master-subject-index"
-                  className={`h-9 px-2.5 border rounded-none text-xs tracking-[0.04em] transition-colors flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`h-9 px-2.5 border rounded-none text-xs tracking-[0.03em] transition-colors flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer ${
                     isIndexOpen
                       ? 'border-[#C5A059] bg-[#141416] text-[#C5A059]'
                       : 'border-[#262629] bg-transparent text-[#8E8E93] hover:border-[#3E3E44] hover:text-[#F4F4F0]'
@@ -385,18 +432,18 @@ export function GalleryView({
             <span className="hidden sm:block h-4 w-px bg-[#262629] shrink-0" aria-hidden="true" />
 
             {/* Independent Curatorial Entries separated from the 5-museum nav */}
-            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0" aria-label="策展功能入口">
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 2xl:gap-2 shrink-0" aria-label="策展功能入口">
               <button
                 type="button"
                 onClick={() => onCategoryChange('cn-all')}
                 aria-pressed={isChineseArtActive}
-                className={`h-9 px-3 border rounded-none text-xs tracking-[0.04em] transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                className={`h-9 px-2.5 2xl:px-3 border rounded-none text-xs tracking-[0.03em] transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                   isChineseArtActive
                     ? 'border-[#C5A059] bg-[#141416] text-[#C5A059]'
                     : 'border-[#262629] bg-transparent text-[#F4F4F0]/85 hover:border-[#C5A059]/70 hover:text-[#C5A059]'
                 }`}
               >
-                <ScrollText className="w-3.5 h-3.5" strokeWidth={1.5} />
+                <ScrollText className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
                 <span>中国历代书画</span>
               </button>
 
@@ -404,13 +451,13 @@ export function GalleryView({
                 type="button"
                 onClick={() => onCategoryChange('featured')}
                 aria-pressed={isFeaturedActive}
-                className={`h-9 px-3 border rounded-none text-xs tracking-[0.04em] transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                className={`h-9 px-2.5 2xl:px-3 border rounded-none text-xs tracking-[0.03em] transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                   isFeaturedActive
                     ? 'border-[#C5A059] bg-[#141416] text-[#C5A059]'
                     : 'border-[#262629] bg-transparent text-[#8E8E93] hover:border-[#3E3E44] hover:text-[#F4F4F0]'
                 }`}
               >
-                <Award className="w-3.5 h-3.5" strokeWidth={1.5} />
+                <Award className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
                 <span>镇馆精选</span>
               </button>
 
@@ -418,14 +465,14 @@ export function GalleryView({
                 type="button"
                 onClick={() => onCategoryChange('shortlist')}
                 aria-pressed={isShortlistActive}
-                className={`h-9 px-3 border rounded-none text-xs tracking-[0.04em] transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer tabular-nums ${
+                className={`h-9 px-2.5 2xl:px-3 border rounded-none text-xs tracking-[0.03em] transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
                   isShortlistActive
                     ? 'border-[#C5A059] bg-[#141416] text-[#C5A059]'
                     : 'border-[#262629] bg-transparent text-[#8E8E93] hover:border-[#3E3E44] hover:text-[#F4F4F0]'
                 }`}
               >
                 <Bookmark
-                  className="w-3.5 h-3.5"
+                  className="w-3.5 h-3.5 shrink-0"
                   strokeWidth={1.5}
                   fill={isShortlistActive ? 'currentColor' : 'none'}
                 />
@@ -543,7 +590,7 @@ export function GalleryView({
             </button>
           </div>
         )}
-        {isLoading ? (
+        {isLoading && artworks.length === 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10 lg:gap-12">
             {Array.from({ length: 6 }).map((_, i) => (
               <div key={i} className="space-y-3.5">
@@ -558,7 +605,7 @@ export function GalleryView({
               </div>
             ))}
           </div>
-        ) : error ? (
+        ) : error && artworks.length === 0 ? (
           <div className="py-24 border border-[#262629] bg-[#141416] px-6 text-center">
             <p className="font-serif text-lg text-[#F4F4F0]">公开馆藏档案暂时连接受限</p>
             <p className="text-xs text-[#8E8E93] mt-2">{error}</p>
@@ -606,15 +653,39 @@ export function GalleryView({
                   onToggleShortlist={onToggleShortlist}
                 />
               ))}
+
+              {/* Subtle progressive placeholders while live museum archive streams below instant curated works */}
+              {isLoading &&
+                Array.from({ length: 3 }).map((_, i) => (
+                  <div key={`sync-skeleton-${i}`} className="space-y-3.5">
+                    <div
+                      className="w-full bg-[#141416] border border-[#262629] animate-pulse rounded-none"
+                      style={{ aspectRatio: i % 2 === 0 ? '4 / 5' : '5 / 4' }}
+                    />
+                    <div className="flex justify-between gap-4">
+                      <div className="h-3.5 w-32 bg-[#141416] animate-pulse" />
+                      <div className="h-3.5 w-16 bg-[#141416] animate-pulse" />
+                    </div>
+                  </div>
+                ))}
             </div>
 
             {/* Pagination / Load More Bar */}
             <div className="mt-16 pt-10 border-t border-[#262629] flex flex-col sm:flex-row items-center justify-between gap-4">
-              <p className="text-xs text-[#8E8E93] tabular-nums">
-                已陈列 {artworks.length.toLocaleString()} / {totalCount.toLocaleString()} 件公有领域馆藏作品
+              <p className="text-xs text-[#8E8E93] tabular-nums flex items-center gap-2">
+                {isLoading ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#C5A059]" strokeWidth={1.5} />
+                    <span>已即刻呈现精选真迹 · 正在后台同步更多公开馆藏...</span>
+                  </>
+                ) : (
+                  <span>
+                    已陈列 {artworks.length.toLocaleString()} / {totalCount.toLocaleString()} 件公有领域馆藏作品
+                  </span>
+                )}
               </p>
 
-              {hasMore && (
+              {!isLoading && hasMore && (
                 <button
                   type="button"
                   onClick={onLoadMore}

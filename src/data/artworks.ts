@@ -1,3 +1,15 @@
+export interface MicroTourStop {
+  id: string;
+  titleZh: string;
+  captionZh: string;
+  /** Normalized image X coordinate [0..1] */
+  x: number;
+  /** Normalized image Y coordinate [0..1] */
+  y: number;
+  /** Target zoom multiplier relative to home zoom */
+  zoom: number;
+}
+
 export interface Artwork {
   id: string;
   catalogNo: string;
@@ -11,6 +23,8 @@ export interface Artwork {
   archiveNoteEn?: string;
   /** Curatorial wing classification tag (e.g. 欧洲古典大师 / 古典版画库) */
   curatorialWing?: string;
+  /** Verified normalized-coordinate guided micro-tour stops */
+  microTour?: MicroTourStop[];
   artistEn: string;
   artistZh: string;
   year: string;
@@ -394,6 +408,44 @@ export const FEATURED_ARTWORKS: Artwork[] = [
       '荷兰黄金时代“表情肖像画”（Tronie）的巅峰之作。放大至微米级视角，可清晰辨识维米尔仅以两笔极简铅白高光便勾勒出珍珠温润光泽的惊人技法，以及群青头巾表面细密的岁月开片肌理。',
     downloadFilename: 'gemen-art-vermeer-girl-with-a-pearl-earring-2k.jpg',
     source: 'featured',
+    microTour: [
+      {
+        id: 'vermeer-eyes',
+        titleZh: '湿润回眸的目光',
+        captionZh:
+          '维米尔以极细微的半透明釉层在虹膜与眼睑间点出湿润微光，令四百年后的观者仿佛在瞬间与她四目相对。',
+        x: 0.45,
+        y: 0.44,
+        zoom: 3.6,
+      },
+      {
+        id: 'vermeer-pearl',
+        titleZh: '两笔铅白造出的珍珠',
+        captionZh:
+          '放大细看，这枚传世珍珠竟没有一条轮廓线——仅靠左上角干脆的一笔铅白主高光与下方白领反光，便在暗影里“凭空”浮现立体球感。',
+        x: 0.62,
+        y: 0.61,
+        zoom: 4.8,
+      },
+      {
+        id: 'vermeer-lips',
+        titleZh: '微启唇角的呼吸感',
+        captionZh:
+          '嘴角两侧点缀着极微小的铅白亮点，赋予少女欲言又止的鲜活神态，岁月留下的细密颜料开片亦清晰可辨。',
+        x: 0.44,
+        y: 0.57,
+        zoom: 4.5,
+      },
+      {
+        id: 'vermeer-turban',
+        titleZh: '昂贵青金石群青头巾',
+        captionZh:
+          '头巾以当时比黄金更昂贵的阿富汗青金石研磨绘制，群青与铅锡黄在织物褶皱处形成克制而夺目的冷暖碰撞。',
+        x: 0.56,
+        y: 0.27,
+        zoom: 3.4,
+      },
+    ],
   },
   {
     id: 'the-starry-night',
@@ -429,6 +481,44 @@ export const FEATURED_ARTWORKS: Artwork[] = [
       '梵高在圣雷米疗养院期间透过东向铁窗创作的不朽杰作。在无极缩放下，厚涂法（Impasto）堆叠出的钴蓝、群青与铬黄颜料脊线如浮雕般清晰可见，完整保留了画笔高速旋转时的动能轨迹。',
     downloadFilename: 'gemen-art-van-gogh-the-starry-night-2k.jpg',
     source: 'featured',
+    microTour: [
+      {
+        id: 'starry-cypress',
+        titleZh: '如火焰冲天的丝柏',
+        captionZh:
+          '前景扭曲向上的深绿与焦赭笔触犹如黑色火焰划破夜空，将沉睡的大地与沸腾的宇宙强力连接。',
+        x: 0.21,
+        y: 0.56,
+        zoom: 3.2,
+      },
+      {
+        id: 'starry-swirl',
+        titleZh: '厚涂浮雕般的星云漩涡',
+        captionZh:
+          '钴蓝、群青与白颜料以短促排笔高速回旋堆叠，颜料脊线如微型浮雕般完整封存了画笔挥动时的物理动能。',
+        x: 0.54,
+        y: 0.34,
+        zoom: 4.0,
+      },
+      {
+        id: 'starry-moon',
+        titleZh: '燃烧天体般的黎明残月',
+        captionZh:
+          '铬黄与橙红的同心圆笔触层层扩散，梵高将月光画成了带着温度与声浪的炽烈涡流。',
+        x: 0.85,
+        y: 0.22,
+        zoom: 4.2,
+      },
+      {
+        id: 'starry-village',
+        titleZh: '山谷间静谧的尖顶教堂',
+        captionZh:
+          '与狂乱夜空形成强烈反差，山下村落与暖黄窗灯以冷静平直的线条勾勒，是梵高对故乡荷兰的温柔记忆。',
+        x: 0.56,
+        y: 0.8,
+        zoom: 3.6,
+      },
+    ],
   },
   {
     id: 'the-great-wave-off-kanagawa',
@@ -464,6 +554,44 @@ export const FEATURED_ARTWORKS: Artwork[] = [
       '《富岳三十六景》最具世界影响力的版画杰作。近距检视可见当年自欧洲传入的普鲁士蓝（Berliner Blau）在和纸纤维中的自然晕染，以及雕版匠人在翻涌浪尖与押送船舱间刻画的精微线条。',
     downloadFilename: 'gemen-art-hokusai-great-wave-off-kanagawa-2k.jpg',
     source: 'featured',
+    microTour: [
+      {
+        id: 'wave-claws',
+        titleZh: '鹰爪般扑下的巨浪泡沫',
+        captionZh:
+          '北斋将崩裂的浪花抽象成锐利爪尖，近距可见木版雕版匠人在桑皮和纸上刻画的毫厘套印精度。',
+        x: 0.34,
+        y: 0.28,
+        zoom: 3.8,
+      },
+      {
+        id: 'wave-fuji',
+        titleZh: '浪谷缝隙里的静默富士山',
+        captionZh:
+          '全画真正的视觉锚点：覆雪的富士山被刻意压小在巨浪弧心之中，以绝对的静止反衬沧海横流的压迫感。',
+        x: 0.66,
+        y: 0.65,
+        zoom: 4.2,
+      },
+      {
+        id: 'wave-boats',
+        titleZh: '伏身迎浪的押送船夫',
+        captionZh:
+          '放大后清晰可见细长船舱里紧抱船桨的渔民——他们低头钻入浪腹，呈现人类在自然伟力面前的微小与顽强。',
+        x: 0.45,
+        y: 0.66,
+        zoom: 4.4,
+      },
+      {
+        id: 'wave-prussian',
+        titleZh: '欧洲普鲁士蓝的渐层晕染',
+        captionZh:
+          '经由长崎传入日本的欧洲化学颜料“普鲁士蓝”与传统渐层擦印结合，令海水呈现出前所未有的深邃透明。',
+        x: 0.19,
+        y: 0.64,
+        zoom: 3.4,
+      },
+    ],
   },
   {
     id: 'the-night-watch',
@@ -499,6 +627,44 @@ export const FEATURED_ARTWORKS: Artwork[] = [
       '巴洛克明暗对照法（Chiaroscuro）的宏大典范。深入画布微观层面，可见伦勃朗在副官刺绣金衫与红衣火枪手身上运用的多层次半透明罩染与粗糙笔触，令光影仿佛从深邃暗影内部自然涌现。',
     downloadFilename: 'gemen-art-rembrandt-the-night-watch-2k.jpg',
     source: 'featured',
+    microTour: [
+      {
+        id: 'nightwatch-hand',
+        titleZh: '队长手掌投下的戏剧阴影',
+        captionZh:
+          '班宁·科克队长伸出的左手恰好在副官金衫上投出精准手影，一举打破呆板群像，将整支民兵推入行进中的瞬间。',
+        x: 0.44,
+        y: 0.54,
+        zoom: 3.6,
+      },
+      {
+        id: 'nightwatch-embroidery',
+        titleZh: '副官刺绣金衫的粗粝厚涂',
+        captionZh:
+          '近看副官衣襟竟是极为狂放的铅黄与金赭厚涂笔触，唯有退后数步才会化作熠熠生辉的巴洛克金线刺绣。',
+        x: 0.55,
+        y: 0.62,
+        zoom: 4.5,
+      },
+      {
+        id: 'nightwatch-girl',
+        titleZh: '暗影中发光的金衣女孩',
+        captionZh:
+          '一束超自然顶光照亮穿梭人群的神秘女孩，她腰间倒挂着一只白鸡——正是阿姆斯特丹火枪手行会的象征徽记。',
+        x: 0.31,
+        y: 0.58,
+        zoom: 4.4,
+      },
+      {
+        id: 'nightwatch-rembrandt',
+        titleZh: '人群夹缝里的伦勃朗自画像',
+        captionZh:
+          '仔细看队长与绿帽火枪手之间的幽暗缝隙：只露出一只眼睛与贝雷帽檐的神秘路人，正是伦勃朗藏进画里的自己。',
+        x: 0.47,
+        y: 0.35,
+        zoom: 5.0,
+      },
+    ],
   },
   {
     id: 'water-lilies',
@@ -534,6 +700,35 @@ export const FEATURED_ARTWORKS: Artwork[] = [
       '莫奈晚年于吉维尼花园池塘前消除地平线的沉浸式光色实验。放大细察可见水面倒影中垂直与横向交错的短促笔触，冷翠、灰蓝与淡粉颜料未经调和便在画布上并置，营造出流动的空气感。',
     downloadFilename: 'gemen-art-monet-water-lilies-1906-2k.jpg',
     source: 'featured',
+    microTour: [
+      {
+        id: 'lilies-pads',
+        titleZh: '未经调和的浮叶厚涂并置',
+        captionZh:
+          '莫奈不再在调色盘混匀色彩，而是将冷翠、浅紫与暖粉短笔触直接铺陈在亚麻画布上，让色彩在观者视网膜中自行发光。',
+        x: 0.48,
+        y: 0.56,
+        zoom: 3.8,
+      },
+      {
+        id: 'lilies-sky',
+        titleZh: '水面折叠的垂柳与流云',
+        captionZh:
+          '纵向拖扫的灰蓝与淡紫长笔触暗示着高悬水面之上的天空与垂柳，彻底消除了西方传统风景画的地平线。',
+        x: 0.54,
+        y: 0.28,
+        zoom: 3.6,
+      },
+      {
+        id: 'lilies-shadow',
+        titleZh: '池塘暗处的湿画呼吸感',
+        captionZh:
+          '深绿、普蓝与暗紫在池面边缘层层叠压，细微露出的亚麻底纹为静水赋予了潮湿流动的空气质感。',
+        x: 0.24,
+        y: 0.78,
+        zoom: 3.8,
+      },
+    ],
   },
 ];
 
@@ -574,6 +769,35 @@ export const CHINESE_CURATED_ARTWORKS: Artwork[] = [
       '北宋巨碑式山水画的千古丰碑，以细密劲健的雨点皴层层积墨，右下树丛间隐现“范宽”二字藏款。',
     downloadFilename: 'gemen-art-fan-kuan-travelers-among-mountains-2k.jpg',
     source: 'featured',
+    microTour: [
+      {
+        id: 'fankuan-peak',
+        titleZh: '万点积墨的“雨点皴”主峰',
+        captionZh:
+          '数以万计劲健短促的中锋点斫密密匝匝如骤雨打石，赋予北宋花岗岩巨碑排山倒海的沉重体量感。',
+        x: 0.48,
+        y: 0.28,
+        zoom: 3.8,
+      },
+      {
+        id: 'fankuan-waterfall',
+        titleZh: '绝壁深处的一线飞瀑',
+        captionZh:
+          '浓重山体右侧突然留白切出一道细若银线的瀑布，以极致的“计白当黑”划破巨峰的沉雄压迫。',
+        x: 0.74,
+        y: 0.42,
+        zoom: 4.2,
+      },
+      {
+        id: 'fankuan-caravan',
+        titleZh: '巨壑脚下的微小驮驴行旅',
+        captionZh:
+          '放大五倍方见林荫古道上驱赶驴队的微小行者——宇宙之浩瀚与尘世之微尘在此定格，右侧叶隙间更藏着“范宽”二字隐款。',
+        x: 0.64,
+        y: 0.82,
+        zoom: 5.2,
+      },
+    ],
   },
   {
     id: 'cn-guo-xi-early-spring',
@@ -611,6 +835,35 @@ export const CHINESE_CURATED_ARTWORKS: Artwork[] = [
       '北宋熙宁五年郭熙代表作，以卷云皴、蟹爪枝与三远法勾勒早春烟岚浮动之气象。',
     downloadFilename: 'gemen-art-guo-xi-early-spring-1072-2k.jpg',
     source: 'featured',
+    microTour: [
+      {
+        id: 'guoxi-clouds',
+        titleZh: '如呼吸般翻涌的“卷云皴”',
+        captionZh:
+          '郭熙以湿笔淡墨勾勒圆转起伏的云头山岩，让坚硬山石仿佛随早春地气苏醒而流动生发。',
+        x: 0.48,
+        y: 0.34,
+        zoom: 3.6,
+      },
+      {
+        id: 'guoxi-pines',
+        titleZh: '劲挺屈曲的“蟹爪枝”古松',
+        captionZh:
+          '古松枯枝如蟹爪般直指寒空，干笔焦墨苍劲有力，与周围湿润空蒙的早春烟岚形成绝佳对照。',
+        x: 0.38,
+        y: 0.68,
+        zoom: 4.2,
+      },
+      {
+        id: 'guoxi-village',
+        titleZh: '冰消水暖处的渔舟与归人',
+        captionZh:
+          '左下溪岸冬雪初融，渔夫正收网泊舟、妇孺携犬缓步归家，在宏伟山壑间藏着最温热的宋代人间烟火。',
+        x: 0.22,
+        y: 0.84,
+        zoom: 4.8,
+      },
+    ],
   },
   {
     id: 'cn-mi-youren-cloudy-mountains',
@@ -645,6 +898,35 @@ export const CHINESE_CURATED_ARTWORKS: Artwork[] = [
       '南宋建炎四年米友仁传世长卷真迹，17333 px 超清原档完整呈现“米点皴”与江南烟云墨韵。',
     downloadFilename: 'gemen-art-mi-youren-cloudy-mountains-1130-2k.jpg',
     source: 'cma',
+    microTour: [
+      {
+        id: 'mi-opening',
+        titleZh: '右端开卷 · 饱墨“米点皴”',
+        captionZh:
+          '顺传统长卷自右向左展卷：横卧饱墨的椭圆形墨点层层堆叠，全无生硬线条勾勒而江南山岚尽出。',
+        x: 0.84,
+        y: 0.5,
+        zoom: 4.6,
+      },
+      {
+        id: 'mi-center',
+        titleZh: '中段主峰 · 铅白浮云漫古绢',
+        captionZh:
+          '细看云带间淡淡的铅白渲染与千年古绢细密丝缕，烟云仿佛正于江南雨后缓缓漫过山腰。',
+        x: 0.54,
+        y: 0.48,
+        zoom: 4.6,
+      },
+      {
+        id: 'mi-colophon',
+        titleZh: '左端卷尾 · 建炎四年自题跋',
+        captionZh:
+          '卷尾留存南宋建炎四年（1130）米友仁亲笔纪年题识与历代藏家印跋，墨韵沉静而淋漓。',
+        x: 0.16,
+        y: 0.5,
+        zoom: 4.4,
+      },
+    ],
   },
   {
     id: 'cn-han-gan-night-shining-white',
@@ -679,6 +961,35 @@ export const CHINESE_CURATED_ARTWORKS: Artwork[] = [
       '盛唐韩干传世画马孤本，画心四周留存南唐李煜题签与历代帝王藏家朱红鉴藏印记。',
     downloadFilename: 'gemen-art-han-gan-night-shining-white-2k.jpg',
     source: 'met',
+    microTour: [
+      {
+        id: 'hangan-head',
+        titleZh: '盛唐神骏的昂首嘶鸣',
+        captionZh:
+          '铁线描般劲挺圆融的线条勾出圆睁双目与喷张鼻翼，不施重彩而西域宝马的骨骼肌肉雕塑感毕现。',
+        x: 0.55,
+        y: 0.44,
+        zoom: 4.5,
+      },
+      {
+        id: 'hangan-hooves',
+        titleZh: '挣脱木桩的腾跃四蹄',
+        captionZh:
+          '神骏虽被缰绳系于木桩，四蹄却腾空发力向前，将盛唐桀骜不驯的生命张力凝缩在咫尺素纸之上。',
+        x: 0.61,
+        y: 0.62,
+        zoom: 4.2,
+      },
+      {
+        id: 'hangan-seals',
+        titleZh: '李煜题签与千年鉴藏朱印',
+        captionZh:
+          '画心四周密布南唐后主李煜题字、宋米芾至清乾隆的朱砂御印，串联起一部跨越千年的流传史。',
+        x: 0.43,
+        y: 0.38,
+        zoom: 4.4,
+      },
+    ],
   },
   {
     id: 'cn-guo-xi-old-trees',
@@ -713,6 +1024,35 @@ export const CHINESE_CURATED_ARTWORKS: Artwork[] = [
       '郭熙晚年平远山水传世手卷，苍劲古木与浩渺秋江水墨交融，意境清旷空灵。',
     downloadFilename: 'gemen-art-guo-xi-old-trees-level-distance-2k.jpg',
     source: 'met',
+    microTour: [
+      {
+        id: 'oldtrees-pines',
+        titleZh: '沙坡古木的盘曲苍枝',
+        captionZh:
+          '两株历尽沧桑的古松盘根错节，细若游丝的蟹爪末梢在淡墨秋空中舒展如古篆。',
+        x: 0.65,
+        y: 0.46,
+        zoom: 4.2,
+      },
+      {
+        id: 'oldtrees-pavilion',
+        titleZh: '江岸茅亭与携琴访友',
+        captionZh:
+          '放大五倍方见茅亭之内隐士对坐，小径上童子抱琴而来，萧疏寒林间顿生文人雅集诗意。',
+        x: 0.52,
+        y: 0.64,
+        zoom: 5.0,
+      },
+      {
+        id: 'oldtrees-river',
+        titleZh: '平沙落雁与微茫秋江',
+        captionZh:
+          '仅以极淡的几道水墨横抹远山沙渚，大面积留白化作浩渺秋水，尽显郭熙晚年清旷空灵之境。',
+        x: 0.24,
+        y: 0.52,
+        zoom: 4.0,
+      },
+    ],
   },
   {
     id: 'cn-shen-zhou-tiger-hill',
@@ -747,6 +1087,35 @@ export const CHINESE_CURATED_ARTWORKS: Artwork[] = [
       '明代吴门画派开山鼻祖沈周晚年精品册页，笔墨苍润浑厚，诗书画印浑然一体。',
     downloadFilename: 'gemen-art-shen-zhou-tiger-hill-clouds-2k.jpg',
     source: 'cma',
+    microTour: [
+      {
+        id: 'shenzhou-scholar',
+        titleZh: '危亭倚栏望云的高士',
+        captionZh:
+          '寥寥数笔勾勒的文人背影独立山巅茅亭之中，牵引观者视线顺势投向亭外浩荡云海。',
+        x: 0.48,
+        y: 0.55,
+        zoom: 4.4,
+      },
+      {
+        id: 'shenzhou-brush',
+        titleZh: '吴门粗笔的苍润披麻皴',
+        captionZh:
+          '沈周晚年特有的圆厚沉着笔墨，淡赭与花青点染山石苔点，松针枝叶皆富金石书法韵味。',
+        x: 0.34,
+        y: 0.68,
+        zoom: 4.0,
+      },
+      {
+        id: 'shenzhou-poem',
+        titleZh: '自题行书七言诗与朱印',
+        captionZh:
+          '画面左上自题行书苍劲流畅，与下方朱文方印落于留白高处，达成明代吴门诗书画印浑然一体的典范。',
+        x: 0.24,
+        y: 0.24,
+        zoom: 4.2,
+      },
+    ],
   },
   {
     id: 'cn-zhuda-quince',
@@ -784,5 +1153,34 @@ export const CHINESE_CURATED_ARTWORKS: Artwork[] = [
       '清初四僧八大山人极简写意名作，大面积留白配以篆籀中锋笔意，尽显冷逸孤高气象。',
     downloadFilename: 'gemen-art-bada-shanren-quince-1690-2k.jpg',
     source: 'princeton',
+    microTour: [
+      {
+        id: 'zhuda-fruit',
+        titleZh: '孤悬留白中的篆籀木瓜',
+        captionZh:
+          '八大以中锋圆润焦墨勾勒孤果，枯润相生，周围大面积留白反衬出冷逸孤高之禅意。',
+        x: 0.54,
+        y: 0.58,
+        zoom: 3.6,
+      },
+      {
+        id: 'zhuda-signature',
+        titleZh: '“哭之笑之”的八大奇款',
+        captionZh:
+          '细看草书题款“八大山人”四字联缀似“哭之”亦似“笑之”，下方朱砂印泥渗透生宣纤维清晰可见。',
+        x: 0.3,
+        y: 0.3,
+        zoom: 4.5,
+      },
+      {
+        id: 'zhuda-leaf',
+        titleZh: '残叶一笔的枯湿墨韵',
+        captionZh:
+          '寥寥两笔泼墨残叶不求形似，墨色浓淡自然渗化，道尽清初遗民画家的身世苍凉。',
+        x: 0.42,
+        y: 0.66,
+        zoom: 4.0,
+      },
+    ],
   },
 ];

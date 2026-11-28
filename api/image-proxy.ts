@@ -57,6 +57,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
 
     const upstream = await fetch(parsed.toString(), {
       headers: { 'User-Agent': 'GemenArtDigitalMuseum/1.0' },
+      signal: AbortSignal.timeout(15000),
     });
 
     if (!upstream.ok) {
@@ -66,7 +67,11 @@ export default async function handler(req: VercelReq, res: VercelRes) {
 
     const contentType = upstream.headers.get('content-type') || 'image/jpeg';
     res.setHeader('Content-Type', contentType);
-    res.setHeader('Cache-Control', 'public, s-maxage=86400, max-age=86400');
+    // Public-domain museum image URLs are content-immutable; cache aggressively at Vercel Edge CDN & browser
+    res.setHeader(
+      'Cache-Control',
+      'public, max-age=604800, s-maxage=2592000, stale-while-revalidate=86400, immutable'
+    );
 
     if (rawDownload) {
       res.setHeader('Content-Disposition', `attachment; filename="${sanitizeFilename(rawDownload)}"`);
