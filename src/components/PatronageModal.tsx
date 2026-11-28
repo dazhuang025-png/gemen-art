@@ -552,10 +552,10 @@ export function PatronageModal({ artwork, onClose, onNotify }: PatronageModalPro
             exit={{ opacity: 0, y: 8 }}
             transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xl max-h-[92vh] overflow-y-auto bg-[#141416] border border-[#262629] rounded-none text-[#F4F4F0]"
+            className="w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden bg-[#141416] border border-[#262629] rounded-none text-[#F4F4F0]"
           >
             {/* Header */}
-            <div className="flex items-start justify-between gap-4 px-7 pt-7 pb-5 border-b border-[#262629]">
+            <div className="shrink-0 flex items-start justify-between gap-4 px-6 pt-5 pb-4 border-b border-[#262629]">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-x-2 text-[11px] tracking-[0.14em] uppercase">
                   <span className="text-[#C5A059]">GEMEN PRO</span>
@@ -572,7 +572,7 @@ export function PatronageModal({ artwork, onClose, onNotify }: PatronageModalPro
                 </div>
                 <h2
                   id="gemen-pro-modal-title"
-                  className="font-serif text-xl text-[#F4F4F0] mt-1.5 truncate"
+                  className="font-serif text-lg sm:text-xl text-[#F4F4F0] mt-1 truncate"
                 >
                   《{displayTitle}》
                   {step === 'plans'
@@ -585,49 +585,49 @@ export function PatronageModal({ artwork, onClose, onNotify }: PatronageModalPro
               <button
                 type="button"
                 onClick={onClose}
-                className="w-9 h-9 flex items-center justify-center text-[#8E8E93] hover:text-[#F4F4F0] border border-transparent hover:border-[#262629] transition-colors cursor-pointer shrink-0"
+                className="w-8 h-8 flex items-center justify-center text-[#8E8E93] hover:text-[#F4F4F0] border border-transparent hover:border-[#262629] transition-colors cursor-pointer shrink-0"
                 aria-label="关闭窗口"
               >
                 <X className="w-4 h-4" strokeWidth={1.5} />
               </button>
             </div>
 
-            {/* Body */}
-            <div className="px-7 py-6 space-y-6">
+            {/* Scrollable Body */}
+            <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
               {/* Archival Master Specs Grid */}
-              <dl className="grid grid-cols-2 gap-x-6 gap-y-4 pb-6 border-b border-[#262629] text-xs">
+              <dl className="grid grid-cols-2 gap-x-5 gap-y-2.5 pb-4 border-b border-[#262629] text-xs">
                 <div>
-                  <dt className="text-[#8E8E93]">原始超清像素</dt>
-                  <dd className="text-[#F4F4F0] mt-1 tabular-nums">{artwork.dimensionsPx}</dd>
+                  <dt className="text-[11px] text-[#8E8E93]">原始超清像素</dt>
+                  <dd className="text-[#F4F4F0] mt-0.5 tabular-nums">{artwork.dimensionsPx}</dd>
                 </div>
                 <div>
-                  <dt className="text-[#8E8E93]">实测母版体积</dt>
-                  <dd className="text-[#C5A059] mt-1 tabular-nums">{effectiveSizeLabel}</dd>
+                  <dt className="text-[11px] text-[#8E8E93]">实测母版体积</dt>
+                  <dd className="text-[#C5A059] mt-0.5 tabular-nums">{effectiveSizeLabel}</dd>
                 </div>
                 <div>
-                  <dt className="text-[#8E8E93]">原始文件格式</dt>
-                  <dd className="text-[#F4F4F0] mt-1">{effectiveFormatLabel}</dd>
+                  <dt className="text-[11px] text-[#8E8E93]">原始文件格式</dt>
+                  <dd className="text-[#F4F4F0] mt-0.5">{effectiveFormatLabel}</dd>
                 </div>
                 <div>
-                  <dt className="text-[#8E8E93]">艺术微喷建议幅面</dt>
-                  <dd className="text-[#F4F4F0] mt-1 tabular-nums">{artwork.printDimensionsCm}</dd>
+                  <dt className="text-[11px] text-[#8E8E93]">艺术微喷建议幅面</dt>
+                  <dd className="text-[#F4F4F0] mt-0.5 tabular-nums">{artwork.printDimensionsCm}</dd>
                 </div>
               </dl>
 
               {step === 'plans' && (
                 <>
                   {/* Value Positioning Statement */}
-                  <p className="text-xs leading-[1.85] text-[#8E8E93]">
+                  <p className="text-xs leading-[1.7] text-[#8E8E93]">
                     歌门艺术聚合五大世界级美术馆 <span className="text-[#F4F4F0] tabular-nums">7.2 万+</span> 件 CC0 公有领域馆藏。在线微米级赏画与静默运镜永久免费开放；若需用于客厅艺术微喷装裱，或作为画师与设计师的日常临摹、取色工作流，可按需选择以下方案：
                   </p>
 
                   {/* Two-Tier Value Ladder */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {/* Tier 1: Single Framed Print Pack */}
                     <button
                       type="button"
                       onClick={() => setSelectedTier('single')}
-                      className={`text-left p-5 border rounded-none transition-colors cursor-pointer flex flex-col justify-between ${
+                      className={`text-left p-4 border rounded-none transition-colors cursor-pointer flex flex-col justify-between ${
                         selectedTier === 'single'
                           ? 'border-[#C5A059] bg-[#0B0B0C]'
                           : 'border-[#262629] bg-[#0B0B0C]/45 hover:border-[#8E8E93]/60'
@@ -649,10 +649,10 @@ export function PatronageModal({ artwork, onClose, onNotify }: PatronageModalPro
                           <span className="text-[11px] text-[#8E8E93]">/ 单幅买断</span>
                         </div>
 
-                        <ul className="mt-4 pt-3.5 border-t border-[#262629] space-y-2 text-[11px] text-[#8E8E93] leading-relaxed">
+                        <ul className="mt-3 pt-3 border-t border-[#262629] space-y-1.5 text-[11px] text-[#8E8E93] leading-relaxed">
                           <li className="flex items-start gap-2">
                             <Check className="w-3.5 h-3.5 text-[#C5A059] shrink-0 mt-0.5" strokeWidth={1.6} />
-                            <span>本幅 {effectiveSizeLabel} 博物馆原始母版（.{masterFileExt}）</span>
+                            <span>本幅 {effectiveSizeLabel} 博物馆原始母版</span>
                           </li>
                           <li className="flex items-start gap-2">
                             <Check className="w-3.5 h-3.5 text-[#C5A059] shrink-0 mt-0.5" strokeWidth={1.6} />
@@ -670,7 +670,7 @@ export function PatronageModal({ artwork, onClose, onNotify }: PatronageModalPro
                     <button
                       type="button"
                       onClick={() => setSelectedTier('pro')}
-                      className={`text-left p-5 border rounded-none transition-colors cursor-pointer flex flex-col justify-between ${
+                      className={`text-left p-4 border rounded-none transition-colors cursor-pointer flex flex-col justify-between ${
                         selectedTier === 'pro'
                           ? 'border-[#C5A059] bg-[#0B0B0C]'
                           : 'border-[#262629] bg-[#0B0B0C]/45 hover:border-[#8E8E93]/60'
@@ -686,13 +686,13 @@ export function PatronageModal({ artwork, onClose, onNotify }: PatronageModalPro
                           </span>
                         </div>
 
-                        <div className="mt-2.5 flex items-baseline gap-2 tabular-nums">
+                        <div className="mt-2 flex items-baseline gap-2 tabular-nums">
                           <span className="font-serif text-2xl text-[#C5A059]">¥68</span>
                           <span className="text-xs text-[#8E8E93] line-through">¥98</span>
                           <span className="text-[11px] text-[#8E8E93]">/ 年 · 早鸟价</span>
                         </div>
 
-                        <ul className="mt-4 pt-3.5 border-t border-[#262629] space-y-2 text-[11px] text-[#8E8E93] leading-relaxed">
+                        <ul className="mt-3 pt-3 border-t border-[#262629] space-y-1.5 text-[11px] text-[#8E8E93] leading-relaxed">
                           <li className="flex items-start gap-2">
                             <Check className="w-3.5 h-3.5 text-[#C5A059] shrink-0 mt-0.5" strokeWidth={1.6} />
                             <span>7.2 万+ 全馆打印级无损原图不限次获取</span>
@@ -707,7 +707,7 @@ export function PatronageModal({ artwork, onClose, onNotify }: PatronageModalPro
                           </li>
                           <li className="flex items-start gap-2">
                             <Check className="w-3.5 h-3.5 text-[#C5A059] shrink-0 mt-0.5" strokeWidth={1.6} />
-                            <span>2K 显微切片卡去站内尾标与自定义策展署名</span>
+                            <span>2K 显微切片卡自定义策展署名（正式版支持去尾标）</span>
                           </li>
                         </ul>
                       </div>
@@ -715,36 +715,13 @@ export function PatronageModal({ artwork, onClose, onNotify }: PatronageModalPro
                   </div>
 
                   {/* Open-Beta Note */}
-                  <div className="px-4 py-3 bg-[#0B0B0C] border border-[#262629] text-[11px] text-[#8E8E93] leading-relaxed flex flex-wrap items-center justify-between gap-2">
+                  <div className="px-3.5 py-2.5 bg-[#0B0B0C] border border-[#262629] text-[11px] text-[#8E8E93] leading-relaxed flex flex-wrap items-center justify-between gap-2">
                     <span>
                       当前处于创世公测期：<span className="text-[#F4F4F0]">Pro 临摹辅助与 Procreate / PS 色板导出</span> 已全量免费开放体验。
                     </span>
                     <span className="text-[#C5A059] tabular-nums whitespace-nowrap">
                       正式版 ¥68 / 年
                     </span>
-                  </div>
-
-                  {/* Action Footer */}
-                  <div className="flex items-center justify-end gap-3 pt-1">
-                    <button
-                      type="button"
-                      onClick={onClose}
-                      className="px-5 py-2.5 text-xs text-[#8E8E93] hover:text-[#F4F4F0] border border-[#262629] rounded-none transition-colors cursor-pointer whitespace-nowrap"
-                    >
-                      继续赏画
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleProceed}
-                      className="px-6 py-2.5 text-xs font-medium bg-[#C5A059] text-[#0B0B0C] hover:bg-[#d2b06c] rounded-none transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap"
-                    >
-                      <span>
-                        {selectedTier === 'pro'
-                          ? '立即免费体验 Pro 工具（公测限免）'
-                          : '支付宝扫码获取无损原图 · ¥9.9'}
-                      </span>
-                      <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
-                    </button>
                   </div>
                 </>
               )}
@@ -816,26 +793,6 @@ export function PatronageModal({ artwork, onClose, onNotify }: PatronageModalPro
                         </p>
                       </div>
                     </div>
-                  </div>
-
-                  {/* Checkout Footer */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => setStep('plans')}
-                      className="px-4 py-2.5 text-xs text-[#8E8E93] hover:text-[#F4F4F0] border border-[#262629] rounded-none transition-colors flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.6} />
-                      <span>返回方案</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleConfirmAlipayPaid}
-                      className="px-6 py-2.5 text-xs font-medium bg-[#C5A059] text-[#0B0B0C] hover:bg-[#d2b06c] rounded-none transition-colors flex items-center gap-2 cursor-pointer"
-                    >
-                      <Check className="w-3.5 h-3.5" strokeWidth={2} />
-                      <span>我已完成支付 · 立即解锁无损原图</span>
-                    </button>
                   </div>
                 </div>
               )}
@@ -1013,23 +970,73 @@ export function PatronageModal({ artwork, onClose, onNotify }: PatronageModalPro
                       </div>
                     )}
                   </div>
+                </div>
+              )}
+            </div>
 
-                  <div className="flex items-center justify-end gap-3 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => setStep('alipay')}
-                      className="px-4 py-2 text-xs text-[#8E8E93] hover:text-[#F4F4F0] border border-[#262629] rounded-none transition-colors cursor-pointer"
-                    >
-                      查看收款码
-                    </button>
-                    <button
-                      type="button"
-                      onClick={onClose}
-                      className="px-5 py-2 text-xs bg-[#141416] text-[#F4F4F0] border border-[#262629] hover:border-[#C5A059] rounded-none transition-colors cursor-pointer"
-                    >
-                      返回画布继续使用
-                    </button>
-                  </div>
+            {/* Pinned Sticky Bottom Action Footer (always visible above the fold on 1280x800 laptops) */}
+            <div className="shrink-0 px-6 py-3.5 border-t border-[#262629] bg-[#141416]">
+              {step === 'plans' && (
+                <div className="flex items-center justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="px-5 py-2.5 text-xs text-[#8E8E93] hover:text-[#F4F4F0] border border-[#262629] rounded-none transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    继续赏画
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleProceed}
+                    className="px-6 py-2.5 text-xs font-medium bg-[#C5A059] text-[#0B0B0C] hover:bg-[#d2b06c] rounded-none transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap"
+                  >
+                    <span>
+                      {selectedTier === 'pro'
+                        ? '立即免费体验 Pro 工具（公测限免）'
+                        : '支付宝扫码获取无损原图 · ¥9.9'}
+                    </span>
+                    <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  </button>
+                </div>
+              )}
+
+              {step === 'alipay' && (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setStep('plans')}
+                    className="px-4 py-2.5 text-xs text-[#8E8E93] hover:text-[#F4F4F0] border border-[#262629] rounded-none transition-colors flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.6} />
+                    <span>返回方案</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleConfirmAlipayPaid}
+                    className="px-6 py-2.5 text-xs font-medium bg-[#C5A059] text-[#0B0B0C] hover:bg-[#d2b06c] rounded-none transition-colors flex items-center gap-2 cursor-pointer"
+                  >
+                    <Check className="w-3.5 h-3.5" strokeWidth={2} />
+                    <span>我已完成支付 · 立即解锁无损原图</span>
+                  </button>
+                </div>
+              )}
+
+              {step === 'unlocked' && (
+                <div className="flex items-center justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setStep('alipay')}
+                    className="px-4 py-2 text-xs text-[#8E8E93] hover:text-[#F4F4F0] border border-[#262629] rounded-none transition-colors cursor-pointer"
+                  >
+                    查看收款码
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="px-5 py-2 text-xs bg-[#141416] text-[#F4F4F0] border border-[#262629] hover:border-[#C5A059] rounded-none transition-colors cursor-pointer"
+                  >
+                    返回画布继续使用
+                  </button>
                 </div>
               )}
             </div>

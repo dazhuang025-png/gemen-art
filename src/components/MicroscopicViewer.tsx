@@ -265,7 +265,7 @@ export function MicroscopicViewer({
         top: 72,
         bottom: 72,
         left: isDesktop ? 48 : 16,
-        right: isDesktop ? 424 : 16,
+        right: isDesktop ? 48 : 16,
       },
       gestureSettingsMouse: {
         scrollToZoom: true,
@@ -306,9 +306,12 @@ export function MicroscopicViewer({
       );
       const p1 = viewer.viewport.viewportToViewerElementCoordinates(topLeftVp);
       const p2 = viewer.viewport.viewportToViewerElementCoordinates(bottomRightVp);
-      const left = Math.min(p1.x, p2.x);
+      const cw = container.clientWidth;
+      const x1 = isMirroredRef.current ? cw - p1.x : p1.x;
+      const x2 = isMirroredRef.current ? cw - p2.x : p2.x;
+      const left = Math.min(x1, x2);
       const top = Math.min(p1.y, p2.y);
-      const width = Math.abs(p2.x - p1.x);
+      const width = Math.abs(x2 - x1);
       const height = Math.abs(p2.y - p1.y);
       if (width > 8 && height > 8) {
         setArtworkBox({ left, top, width, height });
@@ -333,11 +336,12 @@ export function MicroscopicViewer({
       const elPt = viewer.viewport.viewportToViewerElementCoordinates(vpPoint);
       const w = container.clientWidth;
       const h = container.clientHeight;
-      if (elPt.x < 16 || elPt.x > w - 16 || elPt.y < 16 || elPt.y > h - 16) {
+      const rx = isMirroredRef.current ? w - elPt.x : elPt.x;
+      if (rx < 16 || rx > w - 16 || elPt.y < 16 || elPt.y > h - 16) {
         setReticlePos(null);
         return;
       }
-      setReticlePos({ x: elPt.x, y: elPt.y });
+      setReticlePos({ x: rx, y: elPt.y });
     };
 
     const syncOverlays = () => {
@@ -431,31 +435,48 @@ export function MicroscopicViewer({
     const p2 = viewer.viewport.viewportToViewerElementCoordinates(
       tiledImage.imageToViewportCoordinates(new OpenSeadragon.Point(size.x, size.y))
     );
-    const left = Math.min(p1.x, p2.x);
+    const cw = osdContainerRef.current?.clientWidth || window.innerWidth;
+    const x1 = isMirrored ? cw - p1.x : p1.x;
+    const x2 = isMirrored ? cw - p2.x : p2.x;
+    const left = Math.min(x1, x2);
     const top = Math.min(p1.y, p2.y);
-    const width = Math.abs(p2.x - p1.x);
+    const width = Math.abs(x2 - x1);
     const height = Math.abs(p2.y - p1.y);
     if (width > 8 && height > 8) {
       setArtworkBox({ left, top, width, height });
     }
   }, [compositionGrid, isPanelOpen, isMirrored]);
 
-  // Rebalance OpenSeadragon viewport margins when toggling the right curatorial drawer
+  // Resize OpenSeadragon symmetrically when toggling the right curatorial drawer
   useEffect(() => {
     const viewer = viewerRef.current;
-    if (!viewer?.viewport) return;
-    const isDesktop = window.innerWidth >= 768;
-    const viewport = viewer.viewport as OpenSeadragon.Viewport & {
-      setMargins?: (margins: { top: number; bottom: number; left: number; right: number }) => void;
+    const container = osdContainerRef.current;
+    if (!viewer?.viewport || !container) return;
+
+    const syncStageSize = () => {
+      if (!viewer.viewport || !container) return;
+      const isDesktop = window.innerWidth >= 768;
+      const viewport = viewer.viewport as OpenSeadragon.Viewport & {
+        setMargins?: (margins: { top: number; bottom: number; left: number; right: number }) => void;
+      };
+      if (typeof viewport.setMargins === 'function') {
+        viewport.setMargins({
+          top: isDesktop && !isPanelOpen ? 48 : 72,
+          bottom: isDesktop && !isPanelOpen ? 48 : 72,
+          left: isDesktop ? 48 : 16,
+          right: isDesktop ? 48 : 16,
+        });
+      }
+      viewer.viewport.resize(
+        new OpenSeadragon.Point(container.clientWidth, container.clientHeight),
+        true
+      );
+      viewer.viewport.goHome(true);
+      viewer.forceRedraw();
     };
-    if (typeof viewport.setMargins === 'function') {
-      viewport.setMargins({
-        top: isDesktop && !isPanelOpen ? 48 : 72,
-        bottom: isDesktop && !isPanelOpen ? 48 : 72,
-        left: isDesktop ? 48 : 16,
-        right: isDesktop && isPanelOpen ? 424 : isDesktop ? 48 : 16,
-      });
-    }
+
+    const rafId = window.requestAnimationFrame(syncStageSize);
+    return () => window.cancelAnimationFrame(rafId);
   }, [isPanelOpen]);
 
   // Sync fullscreen state
@@ -866,10 +887,14 @@ export function MicroscopicViewer({
   };
 
   const studyCanvasFilter = (() => {
-    const parts: string[] = [];
-    if (isGrayscale) parts.push('grayscale(100%)');
-    if (isContrastBoost) parts.push('contrast(1.18)');
-    return parts.length > 0 ? parts.join(' ') : undefined;
+    if (isContrastBoost) {
+      // Unmistakable high-contrast sketch / notan value separation
+      return 'grayscale(100%) contrast(1.68) brightness(1.06)';
+    }
+    if (isGrayscale) {
+      return 'grayscale(100%)';
+    }
+    return undefined;
   })();
 
   const activeStudySummary = [
@@ -1069,11 +1094,13 @@ export function MicroscopicViewer({
       transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
       className="fixed inset-0 z-40 bg-[#0B0B0C] text-[#F4F4F0] overflow-hidden select-none"
     >
-      {/* Full-viewport OpenSeadragon deep-zoom canvas (with compositor-only Artist Study Aid filter) */}
+      {/* Symmetric OpenSeadragon deep-zoom stage (keeps horizontal flip dead-center without left black void) */}
       <div
         ref={osdContainerRef}
         style={{ filter: studyCanvasFilter }}
-        className="absolute inset-0 w-full h-full bg-[#0B0B0C] cursor-grab active:cursor-grabbing transition-[filter] duration-200"
+        className={`absolute top-0 bottom-0 left-0 ${
+          isPanelOpen ? 'right-0 md:right-[392px]' : 'right-0'
+        } bg-[#0B0B0C] cursor-grab active:cursor-grabbing`}
         aria-label={`${displayTitle} 微米级无极缩放画布`}
       />
 
@@ -1689,10 +1716,10 @@ export function MicroscopicViewer({
                 aria-pressed={isContrastBoost}
                 className={`h-9 px-2.5 border text-xs rounded-none transition-colors flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
                   isContrastBoost
-                    ? 'border-[#C5A059] bg-[#C5A059]/15 text-[#C5A059]'
-                    : 'border-[#262629] bg-[#0B0B0C] text-[#8E8E93] hover:border-[#C5A059] hover:text-[#F4F4F0]'
+                    ? 'border-[#C5A059] bg-[#C5A059] text-[#0B0B0C]'
+                    : 'border-[#262629] bg-[#0B0B0C] text-[#F4F4F0] hover:border-[#C5A059]'
                 }`}
-                title="增强明暗反差以观察笔触层次"
+                title="高反差黑白素描明暗观察，快速分辨受光与暗部层次"
               >
                 <span>素描对比</span>
               </button>
@@ -2220,8 +2247,8 @@ export function MicroscopicViewer({
                 aria-pressed={isContrastBoost}
                 className={`h-9 px-2 border text-[11px] rounded-none transition-colors flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${
                   isContrastBoost
-                    ? 'border-[#C5A059] bg-[#C5A059]/15 text-[#C5A059]'
-                    : 'border-[#262629] bg-[#0B0B0C] text-[#8E8E93] hover:border-[#C5A059] hover:text-[#F4F4F0]'
+                    ? 'border-[#C5A059] bg-[#C5A059] text-[#0B0B0C]'
+                    : 'border-[#262629] bg-[#0B0B0C] text-[#F4F4F0] hover:border-[#C5A059]'
                 }`}
               >
                 <span>素描对比</span>
