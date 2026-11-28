@@ -73,7 +73,9 @@ export function MicroscopicViewer({
   const osdContainerRef = useRef<HTMLDivElement | null>(null);
   const viewerRef = useRef<OpenSeadragon.Viewer | null>(null);
 
-  const [isPanelOpen, setIsPanelOpen] = useState(true);
+  const [isPanelOpen, setIsPanelOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -231,7 +233,7 @@ export function MicroscopicViewer({
     setActiveHex(null);
     setArtworkBox(null);
 
-    const isDesktop = window.innerWidth >= 640;
+    const isDesktop = window.innerWidth >= 768;
     const resolvedViewerUrl =
       useProxyForViewer && artwork.imageUrl.startsWith('https://')
         ? `/api/image-proxy?url=${encodeURIComponent(artwork.imageUrl)}`
@@ -262,8 +264,8 @@ export function MicroscopicViewer({
       viewportMargins: {
         top: 72,
         bottom: 72,
-        left: isDesktop ? 48 : 24,
-        right: isDesktop ? 424 : 24,
+        left: isDesktop ? 48 : 16,
+        right: isDesktop ? 424 : 16,
       },
       gestureSettingsMouse: {
         scrollToZoom: true,
@@ -442,16 +444,16 @@ export function MicroscopicViewer({
   useEffect(() => {
     const viewer = viewerRef.current;
     if (!viewer?.viewport) return;
-    const isDesktop = window.innerWidth >= 640;
+    const isDesktop = window.innerWidth >= 768;
     const viewport = viewer.viewport as OpenSeadragon.Viewport & {
       setMargins?: (margins: { top: number; bottom: number; left: number; right: number }) => void;
     };
     if (typeof viewport.setMargins === 'function') {
       viewport.setMargins({
-        top: isPanelOpen ? 72 : 48,
-        bottom: isPanelOpen ? 72 : 48,
-        left: isDesktop ? 48 : 24,
-        right: isDesktop && isPanelOpen ? 424 : isDesktop ? 48 : 24,
+        top: isDesktop && !isPanelOpen ? 48 : 72,
+        bottom: isDesktop && !isPanelOpen ? 48 : 72,
+        left: isDesktop ? 48 : 16,
+        right: isDesktop && isPanelOpen ? 424 : isDesktop ? 48 : 16,
       });
     }
   }, [isPanelOpen]);
@@ -1273,7 +1275,7 @@ export function MicroscopicViewer({
       {isLoading && !loadFailed && (
         <div
           className={`pointer-events-none absolute inset-0 z-10 flex items-center justify-center transition-[padding] duration-300 ${
-            isPanelOpen ? 'px-6 py-[72px] sm:pl-12 sm:pr-[424px]' : 'px-6 py-12 sm:px-12'
+            isPanelOpen ? 'px-4 py-[72px] md:pl-12 md:pr-[424px]' : 'px-4 py-[72px] md:px-12'
           }`}
         >
           {artwork.thumbnailUrl ? (
@@ -1861,7 +1863,7 @@ export function MicroscopicViewer({
       {/* Collapsible Right Curatorial Info Panel */}
       <aside
         aria-label="策展信息面板"
-        className={`fixed top-0 right-0 bottom-0 z-30 w-full sm:w-[392px] bg-[#141416]/96 backdrop-blur-md border-l border-[#262629] rounded-none flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+        className={`fixed top-0 right-0 bottom-0 z-30 w-full md:w-[392px] bg-[#141416]/96 backdrop-blur-md border-l border-[#262629] rounded-none flex flex-col transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
           isPanelOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
@@ -1898,11 +1900,12 @@ export function MicroscopicViewer({
             <button
               type="button"
               onClick={() => setIsPanelOpen(false)}
-              className="h-9 px-2.5 -mr-2 flex items-center gap-1.5 text-xs text-[#8E8E93] hover:text-[#F4F4F0] transition-colors cursor-pointer whitespace-nowrap"
+              className="h-9 px-2.5 -mr-2 flex items-center gap-1.5 text-xs text-[#C5A059] md:text-[#8E8E93] hover:text-[#F4F4F0] transition-colors cursor-pointer whitespace-nowrap"
               title="收起信息面板获得纯净视野 (I)"
               aria-label="收起策展信息面板"
             >
-              <span>收起</span>
+              <span className="md:hidden">返回画作</span>
+              <span className="hidden md:inline">收起</span>
               <PanelRightClose className="w-3.5 h-3.5" strokeWidth={1.5} />
             </button>
           </div>
