@@ -390,14 +390,16 @@ export const FEATURED_ARTWORKS: Artwork[] = [
     dimensionsPx: '3883 × 4536 px',
     width: 3883,
     height: 4536,
-    losslessSize: '106 MB',
-    losslessFormat: '16-bit Uncompressed TIFF',
+    losslessSize: '67.8 MB',
+    losslessFormat: 'Museum Original Master (JPEG)',
     printDimensionsCm: '32.9 × 38.4 cm (300 DPI)',
     colors: ['#121316', '#2B4C7E', '#D9A441', '#E6D5B8', '#6E5239'],
     thumbnailUrl:
       'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0f/1665_Girl_with_a_Pearl_Earring.jpg/1280px-1665_Girl_with_a_Pearl_Earring.jpg',
     imageUrl:
       'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0f/1665_Girl_with_a_Pearl_Earring.jpg/1280px-1665_Girl_with_a_Pearl_Earring.jpg',
+    fullTiffUrl:
+      'https://upload.wikimedia.org/wikipedia/commons/0/0f/1665_Girl_with_a_Pearl_Earring.jpg',
     curatorialIntroZh:
       '荷兰黄金时代“表情肖像画”（Tronie）的巅峰之作。维米尔以克制的深暗背景衬托转瞬即逝的回眸，令观者在四百年后仍能感受到画中少女欲言又止的呼吸感。',
     brushworkAnalysisZh:
@@ -463,14 +465,16 @@ export const FEATURED_ARTWORKS: Artwork[] = [
     dimensionsPx: '6000 × 4751 px',
     width: 6000,
     height: 4751,
-    losslessSize: '164 MB',
-    losslessFormat: '16-bit Uncompressed TIFF',
+    losslessSize: '663.9 MB',
+    losslessFormat: 'Gigapixel Archival Master (JPEG)',
     printDimensionsCm: '50.8 × 40.2 cm (300 DPI)',
     colors: ['#1B2B4B', '#3B6291', '#E8C547', '#7FA6C9', '#141A26'],
     thumbnailUrl:
       'https://upload.wikimedia.org/wikipedia/commons/thumb/e/ea/Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg/1280px-Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg',
     imageUrl:
       'https://upload.wikimedia.org/wikipedia/commons/thumb/e/ea/Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg/1280px-Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg',
+    fullTiffUrl:
+      'https://upload.wikimedia.org/wikipedia/commons/e/ea/Van_Gogh_-_Starry_Night_-_Google_Art_Project.jpg',
     curatorialIntroZh:
       '梵高在普罗旺斯圣雷米疗养院期间透过东向铁窗创作的不朽杰作。它将肉眼所见的黎明前金星与内心翻涌的宇宙韵律融为一体，重塑了现代艺术对夜空的视觉想象。',
     brushworkAnalysisZh:
@@ -536,14 +540,16 @@ export const FEATURED_ARTWORKS: Artwork[] = [
     dimensionsPx: '5420 × 3678 px',
     width: 5420,
     height: 3678,
-    losslessSize: '118 MB',
-    losslessFormat: '16-bit Uncompressed TIFF',
+    losslessSize: '2.25 MB',
+    losslessFormat: 'Museum Original Master (JPEG)',
     printDimensionsCm: '45.9 × 31.1 cm (300 DPI)',
     colors: ['#1F3A52', '#E8DFCA', '#5B849E', '#C4B395', '#2E2A25'],
     thumbnailUrl:
       'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a5/Tsunami_by_hokusai_19th_century.jpg/1280px-Tsunami_by_hokusai_19th_century.jpg',
     imageUrl:
       'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a5/Tsunami_by_hokusai_19th_century.jpg/1280px-Tsunami_by_hokusai_19th_century.jpg',
+    fullTiffUrl:
+      'https://upload.wikimedia.org/wikipedia/commons/a/a5/Tsunami_by_hokusai_19th_century.jpg',
     curatorialIntroZh:
       '《富岳三十六景》最具世界影响力的版画杰作。七十余岁的葛饰北斋借低视平线与几何化巨浪，将远方静默的富士山压入惊涛骇浪的视觉框架之中。',
     brushworkAnalysisZh:
@@ -609,14 +615,16 @@ export const FEATURED_ARTWORKS: Artwork[] = [
     dimensionsPx: '7087 × 5917 px',
     width: 7087,
     height: 5917,
-    losslessSize: '242 MB',
-    losslessFormat: '16-bit Uncompressed TIFF',
+    losslessSize: '273.6 MB',
+    losslessFormat: 'Gigapixel Archival Master (JPEG)',
     printDimensionsCm: '60.0 × 50.1 cm (300 DPI)',
     colors: ['#16120E', '#3D2B1F', '#C89D54', '#8C3B2B', '#D9C7A3'],
     thumbnailUrl:
       'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5a/The_Night_Watch_-_HD.jpg/1280px-The_Night_Watch_-_HD.jpg',
     imageUrl:
       'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5a/The_Night_Watch_-_HD.jpg/1280px-The_Night_Watch_-_HD.jpg',
+    fullTiffUrl:
+      'https://upload.wikimedia.org/wikipedia/commons/5/5a/The_Night_Watch_-_HD.jpg',
     curatorialIntroZh:
       '巴洛克明暗对照法（Chiaroscuro）的宏大典范。伦勃朗彻底打破了传统荷兰民兵群像呆板排坐的陈规，用戏剧性的斜向光束将整支队伍推向行进中的瞬间。',
     brushworkAnalysisZh:
@@ -682,14 +690,16 @@ export const FEATURED_ARTWORKS: Artwork[] = [
     dimensionsPx: '4800 × 4560 px',
     width: 4800,
     height: 4560,
-    losslessSize: '131 MB',
-    losslessFormat: '16-bit Uncompressed TIFF',
+    losslessSize: '1.57 MB',
+    losslessFormat: 'Museum Original Master (JPEG)',
     printDimensionsCm: '40.6 × 38.6 cm (300 DPI)',
     colors: ['#2D423F', '#5A7670', '#9AB0A6', '#C9A8A1', '#3D4F63'],
     thumbnailUrl:
       'https://upload.wikimedia.org/wikipedia/commons/thumb/a/aa/Claude_Monet_-_Water_Lilies_-_1906%2C_Ryerson.jpg/1280px-Claude_Monet_-_Water_Lilies_-_1906%2C_Ryerson.jpg',
     imageUrl:
       'https://upload.wikimedia.org/wikipedia/commons/thumb/a/aa/Claude_Monet_-_Water_Lilies_-_1906%2C_Ryerson.jpg/1280px-Claude_Monet_-_Water_Lilies_-_1906%2C_Ryerson.jpg',
+    fullTiffUrl:
+      'https://upload.wikimedia.org/wikipedia/commons/a/aa/Claude_Monet_-_Water_Lilies_-_1906%2C_Ryerson.jpg',
     curatorialIntroZh:
       '莫奈晚年于吉维尼水园前彻底消除地平线的沉浸式光色实验。天空、垂柳与水面被折叠进同一平面，开启了二十世纪抽象表现主义的视觉先声。',
     brushworkAnalysisZh:
@@ -749,8 +759,8 @@ export const CHINESE_CURATED_ARTWORKS: Artwork[] = [
     dimensionsPx: '2809 × 5633 px',
     width: 2809,
     height: 5633,
-    losslessSize: '96 MB',
-    losslessFormat: 'Archival Public Domain Master',
+    losslessSize: '6.53 MB',
+    losslessFormat: 'Museum Original Master (JPEG)',
     printDimensionsCm: '23.8 × 47.7 cm (300 DPI)',
     colors: ['#26231D', '#4A4336', '#7A6F5A', '#A89B81', '#C8BDA4'],
     thumbnailUrl:
@@ -815,8 +825,8 @@ export const CHINESE_CURATED_ARTWORKS: Artwork[] = [
     dimensionsPx: '1952 × 2839 px',
     width: 1952,
     height: 2839,
-    losslessSize: '64 MB',
-    losslessFormat: 'Archival Public Domain Master',
+    losslessSize: '3.69 MB',
+    losslessFormat: 'Museum Original Master (JPEG)',
     printDimensionsCm: '16.5 × 24.0 cm (300 DPI)',
     colors: ['#2C2820', '#5A5243', '#8C8069', '#B9AE96', '#D4CBB5'],
     thumbnailUrl:
@@ -881,8 +891,8 @@ export const CHINESE_CURATED_ARTWORKS: Artwork[] = [
     dimensionsPx: '17333 × 3085 px',
     width: 17333,
     height: 3085,
-    losslessSize: '158 MB',
-    losslessFormat: '16-bit Archival Master (CC0)',
+    losslessSize: '153.0 MB',
+    losslessFormat: 'Uncompressed Archival TIFF',
     printDimensionsCm: '146.8 × 26.1 cm (300 DPI)',
     colors: ['#1E1B18', '#4A4338', '#7C705C', '#AEA28B', '#CFC5B0'],
     thumbnailUrl: 'https://openaccess-cdn.clevelandart.org/1933.220/1933.220_web.jpg',
@@ -944,8 +954,8 @@ export const CHINESE_CURATED_ARTWORKS: Artwork[] = [
     dimensionsPx: 'Open Access UHD Master',
     width: 4000,
     height: 1920,
-    losslessSize: 'Archival Master',
-    losslessFormat: 'Met Open Access Original (CC0)',
+    losslessSize: '2.48 MB',
+    losslessFormat: 'Met Archival Original (JPEG)',
     printDimensionsCm: '30.8 × 34.0 cm (画心)',
     colors: ['#241D17', '#6E553D', '#9F3C2F', '#B8A081', '#D6C5A7'],
     thumbnailUrl: 'https://images.metmuseum.org/CRDImages/as/web-large/DP153705.jpg',
@@ -1007,8 +1017,8 @@ export const CHINESE_CURATED_ARTWORKS: Artwork[] = [
     dimensionsPx: 'Open Access UHD Master',
     width: 4000,
     height: 1800,
-    losslessSize: 'Archival Master',
-    losslessFormat: 'Met Open Access Original (CC0)',
+    losslessSize: '1.68 MB',
+    losslessFormat: 'Met Archival Original (JPEG)',
     printDimensionsCm: '35.6 × 104.4 cm (画心)',
     colors: ['#26211B', '#544B3C', '#897B62', '#B5A588', '#D1C4A8'],
     thumbnailUrl: 'https://images.metmuseum.org/CRDImages/as/web-large/DP167812_CRD.jpg',
@@ -1070,8 +1080,8 @@ export const CHINESE_CURATED_ARTWORKS: Artwork[] = [
     dimensionsPx: '4833 × 3570 px',
     width: 4833,
     height: 3570,
-    losslessSize: '52 MB',
-    losslessFormat: '16-bit Archival Master (CC0)',
+    losslessSize: '49.4 MB',
+    losslessFormat: 'Uncompressed Archival TIFF',
     printDimensionsCm: '40.9 × 30.2 cm (300 DPI)',
     colors: ['#2B2620', '#5E5345', '#8E7F6B', '#B8AA93', '#D9CEBA'],
     thumbnailUrl: 'https://openaccess-cdn.clevelandart.org/1964.371.9/1964.371.9_web.jpg',
@@ -1133,8 +1143,8 @@ export const CHINESE_CURATED_ARTWORKS: Artwork[] = [
     dimensionsPx: 'Princeton IIIF UHD Master',
     width: 2400,
     height: 3200,
-    losslessSize: 'IIIF Master',
-    losslessFormat: 'Princeton Archival IIIF Full',
+    losslessSize: '626 KB',
+    losslessFormat: 'Princeton IIIF Max (JPEG)',
     printDimensionsCm: '20.0 × 14.6 cm (画心)',
     colors: ['#1E1C1A', '#5C4E3C', '#9E8558', '#C6B89D', '#DFD5C3'],
     thumbnailUrl:

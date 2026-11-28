@@ -883,25 +883,178 @@ export function MicroscopicViewer({
       : null,
   ].filter(Boolean);
 
-  const handleDownloadWeb2K = async () => {
+  const handleDownloadWebPreview = async () => {
     if (isDownloading) return;
     setIsDownloading(true);
-    try {
-      const proxyDownloadUrl = `/api/image-proxy?url=${encodeURIComponent(
-        artwork.imageUrl
-      )}&download=${encodeURIComponent(artwork.downloadFilename)}`;
 
+    const detectMagicMime = (
+      bytes: Uint8Array
+    ): { mime: string; ext: string } | null => {
+      if (bytes.length < 2048) return null;
+      // JPEG: FF D8 FF
+      if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+        return { mime: 'image/jpeg', ext: 'jpg' };
+      }
+      // PNG: 89 50 4E 47
+      if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
+        return { mime: 'image/png', ext: 'png' };
+      }
+      // WebP: RIFF....WEBP
+      if (
+        bytes[0] === 0x52 &&
+        bytes[1] === 0x49 &&
+        bytes[2] === 0x46 &&
+        bytes[3] === 0x46 &&
+        bytes[8] === 0x57 &&
+        bytes[9] === 0x45 &&
+        bytes[10] === 0x42 &&
+        bytes[11] === 0x50
+      ) {
+        return { mime: 'image/webp', ext: 'webp' };
+      }
+      // GIF: GIF8
+      if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38) {
+        return { mime: 'image/gif', ext: 'gif' };
+      }
+      return null;
+    };
+
+    const tryFetchVerifiedImage = async (
+      requestUrl: string,
+      sameOrigin: boolean
+    ): Promise<{ blob: Blob; ext: string } | null> => {
+      try {
+        const res = await fetch(requestUrl, {
+          credentials: sameOrigin ? 'same-origin' : 'omit',
+          mode: sameOrigin ? 'same-origin' : 'cors',
+        });
+        if (!res.ok) return null;
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        if (ct && !ct.startsWith('image/') && !ct.includes('octet-stream')) {
+          return null;
+        }
+        const buffer = await res.arrayBuffer();
+        const bytes = new Uint8Array(buffer);
+        const detected = detectMagicMime(bytes);
+        if (!detected) return null;
+        return {
+          blob: new Blob([buffer], { type: detected.mime }),
+          ext: detected.ext,
+        };
+      } catch {
+        return null;
+      }
+    };
+
+    const tryCanvasExportFallback = (
+      imgUrl: string
+    ): Promise<{ blob: Blob; ext: string } | null> =>
+      new Promise((resolve) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        const timer = window.setTimeout(() => resolve(null), 15000);
+        img.onload = () => {
+          window.clearTimeout(timer);
+          try {
+            const maxEdge = 1920;
+            const scale = Math.min(1, maxEdge / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+            const targetW = Math.max(1, Math.round(img.naturalWidth * scale));
+            const targetH = Math.max(1, Math.round(img.naturalHeight * scale));
+            const canvas = document.createElement('canvas');
+            canvas.width = targetW;
+            canvas.height = targetH;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+              resolve(null);
+              return;
+            }
+            ctx.drawImage(img, 0, 0, targetW, targetH);
+            canvas.toBlob(
+              (blob) => {
+                if (blob && blob.size > 4096) {
+                  resolve({ blob, ext: 'jpg' });
+                } else {
+                  resolve(null);
+                }
+              },
+              'image/jpeg',
+              0.92
+            );
+          } catch {
+            resolve(null);
+          }
+        };
+        img.onerror = () => {
+          window.clearTimeout(timer);
+          resolve(null);
+        };
+        img.src = imgUrl;
+      });
+
+    try {
+      const candidateUrls = Array.from(
+        new Set([artwork.thumbnailUrl, artwork.imageUrl].filter((u): u is string => Boolean(u)))
+      );
+
+      let verified: { blob: Blob; ext: string } | null = null;
+
+      // 1. Try same-origin /api/image-proxy first (preserves session auth in iframe & bypasses CORS)
+      for (const rawUrl of candidateUrls) {
+        if (!rawUrl.startsWith('https://')) continue;
+        const proxied = `/api/image-proxy?url=${encodeURIComponent(rawUrl)}`;
+        verified = await tryFetchVerifiedImage(proxied, true);
+        if (verified) break;
+      }
+
+      // 2. Fallback: direct CORS fetch to museum CDN (helpful if a specific proxy host timed out)
+      if (!verified) {
+        for (const rawUrl of candidateUrls) {
+          verified = await tryFetchVerifiedImage(rawUrl, false);
+          if (verified) break;
+        }
+      }
+
+      // 3. Final fallback: render cleanly through an offscreen canvas (max 1920px 1080P web edition)
+      if (!verified) {
+        for (const rawUrl of candidateUrls) {
+          const proxied = rawUrl.startsWith('https://')
+            ? `/api/image-proxy?url=${encodeURIComponent(rawUrl)}`
+            : rawUrl;
+          verified =
+            (await tryCanvasExportFallback(proxied)) ||
+            (await tryCanvasExportFallback(rawUrl));
+          if (verified) break;
+        }
+      }
+
+      if (!verified) {
+        onNotify('馆藏原图节点响应异常，未能获取有效图像，请稍后重试');
+        return;
+      }
+
+      const baseName = artwork.downloadFilename
+        .replace(/-2k\.(jpg|jpeg|png|webp)$/i, '-web')
+        .replace(/\.(jpg|jpeg|png|webp)$/i, '');
+      const finalFilename = `${baseName}.${verified.ext}`;
+
+      const objectUrl = URL.createObjectURL(verified.blob);
       const link = document.createElement('a');
-      link.href = proxyDownloadUrl;
-      link.download = artwork.downloadFilename;
+      link.href = objectUrl;
+      link.download = finalFilename;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      onNotify(`已开始下载 2K 高清版《${displayTitle}》`);
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 10000);
+
+      const sizeLabel =
+        verified.blob.size >= 1024 * 1024
+          ? `${(verified.blob.size / (1024 * 1024)).toFixed(2)} MB`
+          : `${Math.round(verified.blob.size / 1024)} KB`;
+      onNotify(`已保存网页欣赏版《${displayTitle}》（${sizeLabel}）`);
     } catch {
-      onNotify('下载请求未能启动，请稍后重试');
+      onNotify('图像保存未能完成，请稍后重试');
     } finally {
-      window.setTimeout(() => setIsDownloading(false), 600);
+      window.setTimeout(() => setIsDownloading(false), 500);
     }
   };
 
@@ -1969,7 +2122,7 @@ export function MicroscopicViewer({
                         <Palette className="w-3 h-3 text-[#C5A059]" strokeWidth={1.5} />
                         <span>设计师色板导出</span>
                       </span>
-                      <span>本地即时生成</span>
+                      <span className="text-[#C5A059] tracking-[0.06em]">PRO · 公测限免</span>
                     </div>
                     <div className="grid grid-cols-3 gap-1.5">
                       <button
@@ -2023,7 +2176,9 @@ export function MicroscopicViewer({
                   还原原画
                 </button>
               ) : (
-                <span className="text-[10px] text-[#8E8E93]">快捷键 G / M / C</span>
+                <span className="text-[10px] tracking-[0.06em] text-[#C5A059]">
+                  PRO · 公测限免
+                </span>
               )}
             </div>
 
@@ -2255,23 +2410,23 @@ export function MicroscopicViewer({
             </button>
           </div>
 
-          {/* Tiered Download Section */}
+          {/* Tiered Download & GEMEN PRO Value Ladder */}
           <div className="border-t border-[#262629] pt-6 space-y-3">
             <p className="text-[11px] tracking-[0.1em] text-[#8E8E93] uppercase mb-3">
-              Digital Archive · 馆藏获取
+              Digital Archive · 馆藏与装裱获取
             </p>
 
             <button
               type="button"
-              onClick={handleDownloadWeb2K}
+              onClick={handleDownloadWebPreview}
               disabled={isDownloading}
               className="w-full py-3.5 px-4 bg-[#1C1C1F] hover:bg-[#262629] border border-[#262629] text-[#F4F4F0] text-xs tracking-[0.04em] rounded-none transition-colors duration-200 flex items-center justify-between gap-3 cursor-pointer disabled:opacity-60"
             >
               <span className="flex items-center gap-2.5 whitespace-nowrap">
                 <Download className="w-3.5 h-3.5 text-[#8E8E93]" strokeWidth={1.5} />
-                <span>{isDownloading ? '正在准备 2K 图像...' : '免费下载 2K 网页版'}</span>
+                <span>{isDownloading ? '正在准备欣赏版图像...' : '免费保存网页欣赏版'}</span>
               </span>
-              <span className="text-[11px] text-[#8E8E93] whitespace-nowrap">JPG · Free</span>
+              <span className="text-[11px] text-[#8E8E93] whitespace-nowrap">1080P · Free</span>
             </button>
 
             <button
@@ -2281,10 +2436,10 @@ export function MicroscopicViewer({
             >
               <span className="flex items-center gap-2.5 whitespace-nowrap">
                 <Layers className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
-                <span>获取打印级无损原图 (赞助支持)</span>
+                <span>获取装裱级原图与 Pro 套件</span>
               </span>
-              <span className="text-[11px] opacity-85 tabular-nums whitespace-nowrap">
-                {artwork.losslessSize}
+              <span className="text-[11px] opacity-90 tabular-nums whitespace-nowrap">
+                ¥9.9 起 / Pro 限免
               </span>
             </button>
           </div>

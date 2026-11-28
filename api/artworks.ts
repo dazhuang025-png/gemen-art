@@ -335,14 +335,16 @@ function parseArtistName(creators: unknown): { artistEn: string; artistZh: strin
   };
 }
 
-function formatBytesToMb(bytesStr: unknown, width: number, height: number): string {
+function formatBytesToMb(bytesStr: unknown): string {
   const bytes = Number(bytesStr);
   if (Number.isFinite(bytes) && bytes > 0) {
+    if (bytes < 1024 * 1024) {
+      return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    }
     const mb = bytes / (1024 * 1024);
-    return mb >= 10 ? `${Math.round(mb)} MB` : `${mb.toFixed(1)} MB`;
+    return mb >= 10 ? `${mb.toFixed(1)} MB` : `${mb.toFixed(2)} MB`;
   }
-  const estimatedMb = Math.max(12, Math.round((width * height * 6) / (1024 * 1024)));
-  return `${estimatedMb} MB`;
+  return '实测体积读取中';
 }
 
 function formatPrintCm(width: number, height: number): string {
@@ -452,10 +454,12 @@ function transformCmaRecord(item: CmaRecord) {
     dimensionsPx: `${fullW} × ${fullH} px`,
     width: fullW,
     height: fullH,
-    losslessSize: formatBytesToMb(fullImg?.filesize, fullW, fullH),
-    losslessFormat: fullImg?.filename?.toLowerCase().endsWith('.tif')
-      ? '16-bit Uncompressed TIFF'
-      : 'Archival High-Res Master',
+    losslessSize: formatBytesToMb(fullImg?.filesize ?? printImg?.filesize),
+    losslessFormat:
+      fullImg?.filename?.toLowerCase().endsWith('.tif') ||
+      fullImg?.url?.toLowerCase().endsWith('.tif')
+        ? 'Uncompressed Archival TIFF'
+        : 'Museum Print Master (JPEG)',
     printDimensionsCm: formatPrintCm(fullW, fullH),
     colors: [] as string[],
     thumbnailUrl,
@@ -697,8 +701,8 @@ function transformSmkRecord(item: SmkRecord) {
     dimensionsPx: `${w} × ${h} px`,
     width: w,
     height: h,
-    losslessSize: formatBytesToMb(undefined, w, h),
-    losslessFormat: 'SMK Archival Master (CC0)',
+    losslessSize: '实测体积读取中',
+    losslessFormat: 'SMK Native Master (JPEG)',
     printDimensionsCm: formatPrintCm(w, h),
     colors: palette,
     thumbnailUrl: thumb,
