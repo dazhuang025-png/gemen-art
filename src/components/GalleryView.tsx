@@ -192,7 +192,17 @@ function ArtworkFrame({
                   ? `${artistDisplay.secondary} · ${artistDisplay.primary}`
                   : artistDisplay.primary}
               </span>
-              <span className="tabular-nums shrink-0">{dateDisplay}</span>
+              <span className="tabular-nums shrink-0 flex items-center gap-2">
+                {isCuratedBilingual ? (
+                  <span className="text-[#C5A059]">双语精校</span>
+                ) : artwork.iiifInfoUrl ? (
+                  <span className="text-[#C5A059]/85">IIIF 瓦片 · 原始档案</span>
+                ) : (
+                  <span className="text-[#8E8E93]/80">原始英文档案</span>
+                )}
+                <span aria-hidden="true">·</span>
+                <span>{dateDisplay}</span>
+              </span>
             </div>
           </div>
         </button>
@@ -458,7 +468,7 @@ export function GalleryView({
                 }`}
               >
                 <Award className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
-                <span>镇馆精选</span>
+                <span>镇馆精校</span>
               </button>
 
               <button
@@ -559,7 +569,7 @@ export function GalleryView({
 
       {/* Gallery Grid / Loading / Empty / Error States */}
       <section aria-label="馆藏画作列表" className="pt-10 md:pt-12">
-        {trimmedSearch && (
+        {trimmedSearch ? (
           <div className="mb-8 pb-3.5 border-b border-[#262629] flex flex-wrap items-center justify-between gap-3 text-xs text-[#8E8E93]">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 tabular-nums">
               <span>
@@ -571,7 +581,7 @@ export function GalleryView({
               {isCrossMuseumSearch && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span>跨四馆联合检索</span>
+                  <span>跨四馆原始英文档案联合检索</span>
                 </>
               )}
               {!isLoading && (
@@ -589,6 +599,23 @@ export function GalleryView({
               清除检索
             </button>
           </div>
+        ) : (
+          !isFeaturedActive &&
+          !isShortlistActive &&
+          category !== 'cn-curated' && (
+            <div className="mb-8 pb-3.5 border-b border-[#262629]/70 flex flex-wrap items-center justify-between gap-3 text-[11px] text-[#8E8E93]">
+              <span>
+                当前展厅同步调阅博物馆 CC0 原始英文档案（支持高频大师中文映射与详情页一键翻译）
+              </span>
+              <button
+                type="button"
+                onClick={() => onCategoryChange('featured')}
+                className="text-[#C5A059] hover:text-[#DFC180] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                仅看 12 幅双语精校特展 →
+              </button>
+            </div>
+          )
         )}
         {isLoading && artworks.length === 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10 lg:gap-12">

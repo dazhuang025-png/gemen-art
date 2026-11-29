@@ -246,6 +246,7 @@ function transformPrincetonHit(src: PrincetonHitSource, subWing: string) {
     colors: [] as string[],
     thumbnailUrl: thumbUrl,
     imageUrl: viewerUrl,
+    iiifInfoUrl: `${iiifBase.replace(/\/$/, '')}/info.json`,
     fullTiffUrl: fullUrl,
     curatorialNote:
       provenance.length >= 48
@@ -707,6 +708,12 @@ function transformSmkRecord(item: SmkRecord) {
     colors: palette,
     thumbnailUrl: thumb,
     imageUrl: viewerUrl,
+    iiifInfoUrl:
+      typeof item.image_iiif_id === 'string' && item.image_iiif_id.startsWith('https://')
+        ? item.image_iiif_id.endsWith('/info.json')
+          ? item.image_iiif_id
+          : `${item.image_iiif_id.replace(/\/$/, '')}/info.json`
+        : undefined,
     fullTiffUrl: item.image_native || viewerUrl,
     curatorialNote: `${
       prod?.creator_nationality ? `${prod.creator_nationality} · ` : ''
@@ -820,6 +827,7 @@ function transformVamRecord(item: VamRecord, requestedType?: string) {
     colors: [] as string[],
     thumbnailUrl: thumb,
     imageUrl: viewerUrl,
+    iiifInfoUrl: `https://framemark.vam.ac.uk/collections/${imgId}/info.json`,
     fullTiffUrl: fullUrl,
     curatorialNote: `创作地：${place} · ${medium}。收录自伦敦维多利亚与艾尔伯特博物馆（V&A Museum）1920 年前公有领域开放馆藏，通过官方 IIIF 影像服务器提供高清微米级无极缩放。`,
     downloadFilename: `gemen-art-vam-${slug || item.systemNumber}-2k.jpg`,
@@ -988,6 +996,9 @@ async function resolveRijksObject(objectUrl: string, rijksType: 'painting' | 'pr
     colors: [] as string[],
     thumbnailUrl: thumbUrl,
     imageUrl: viewerUrl,
+    iiifInfoUrl: fullUrl.includes('/full/max/')
+      ? fullUrl.replace(/\/full\/max\/.*$/, '/info.json')
+      : undefined,
     fullTiffUrl: fullUrl,
     curatorialNote:
       enBrief.length >= 24

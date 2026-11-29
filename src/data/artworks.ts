@@ -41,6 +41,8 @@ export interface Artwork {
   colors: string[];
   thumbnailUrl?: string;
   imageUrl: string;
+  /** Optional native museum IIIF Image API info.json URL for progressive multi-resolution tiling */
+  iiifInfoUrl?: string;
   fullTiffUrl?: string;
   curatorialNote: string;
   downloadFilename: string;
@@ -107,7 +109,7 @@ export interface MuseumGroup {
 }
 
 export const GLOBAL_OVERVIEW_INTRO =
-  '聚合克利夫兰、纽约大都会、丹麦国立、伦敦 V&A 与阿姆斯特丹国立五大世界级美术馆 CC0 公有领域数字档案，以微米级视角自由检视传世笔触。';
+  '首页含 12 幅歌门双语精校镇馆特展，同时直连克利夫兰、纽约大都会、丹麦国立、伦敦 V&A 与阿姆斯特丹国立五大美术馆 7.2 万+ CC0 原始英文档案（支持中文检索映射与详情页一键翻译）。';
 
 export const MUSEUM_GROUPS: MuseumGroup[] = [
   {
@@ -159,13 +161,13 @@ export const MUSEUM_GROUPS: MuseumGroup[] = [
 
 export const SPECIAL_VIEW_INTROS: Record<SpecialViewId, string> = {
   'chinese-art':
-    '歌门艺术「中国历代书画」独立专题：跨馆聚合台北故宫传世精校名迹、克利夫兰艺术博物馆、纽约大都会及普林斯顿大学艺术博物馆公有领域中国书画与法书，涵盖唐宋山水、元明清文人画与历代碑帖手卷。',
+    '歌门艺术「中国历代书画」独立专题：包含 7 幅双语精校传世名迹，并同步直连克利夫兰、大都会及普林斯顿大学艺术博物馆原始开放档案（部分原始英文编目支持详情页一键翻译）。',
   'global-search':
-    '跨馆实时检索：同步并发调阅克利夫兰、纽约大都会、丹麦国立与伦敦 V&A 公开馆藏，按大师名录或经典题材一站式聚合呈现。',
+    '跨馆原始档案实时检索：同步并发调阅克利夫兰、纽约大都会、丹麦国立与伦敦 V&A 原始英文公开馆藏，高频大师与题材自动双语映射，详情页支持一键译为中文。',
   featured:
-    '歌门艺术中英双语精校「镇馆精选」特藏，逐幅配备中文策展导读、微米级笔触赏析与博物馆英文原始档案对照。',
+    '歌门艺术人工精校「双语镇馆特展」（12 幅，涵盖西方经典与历代中国书画），逐幅配备中文策展导读、微米笔触赏析、离线精校运镜坐标与博物馆英文原档对照。',
   shortlist:
-    '您从五大世界级美术馆及中国历代书画专题中亲自甄选的待策展画作清单，支持随时对比检视与导出 JSON。',
+    '您从五大世界级美术馆及双语精校特展中亲自甄选的待策展画作清单，支持随时对比检视与导出 JSON。',
 };
 
 export const COLLECTION_CATEGORIES: CollectionCategory[] = [
@@ -1151,6 +1153,7 @@ export const CHINESE_CURATED_ARTWORKS: Artwork[] = [
       'https://media.artmuseum.princeton.edu/iiif/3/collection/STU00243/full/!900,900/0/default.jpg',
     imageUrl:
       'https://media.artmuseum.princeton.edu/iiif/3/collection/STU00243/full/!2400,2400/0/default.jpg',
+    iiifInfoUrl: 'https://media.artmuseum.princeton.edu/iiif/3/collection/STU00243/info.json',
     fullTiffUrl:
       'https://media.artmuseum.princeton.edu/iiif/3/collection/STU00243/full/max/0/default.jpg',
     curatorialIntroZh:

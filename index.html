@@ -3,22 +3,238 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>GEMEN ART · 歌门艺术 — Public Domain Masterpieces in Microscopic Detail</title>
-    <meta name="description" content="歌门艺术 (GEMEN ART) — 世界级公有领域高清数字美术馆，支持微米级无极缩放检视传世名画的笔触与肌理。" />
-    <meta property="og:title" content="GEMEN ART · 歌门艺术" />
-    <meta property="og:description" content="世界级公有领域高清数字美术馆 — Public Domain Masterpieces in Microscopic Detail" />
-    <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Noto+Sans+SC:wght@300;400;500&family=Noto+Serif+SC:wght@400;500;600&family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&display=swap"
-      rel="stylesheet"
+    <title>GEMEN ART · 歌门艺术 — 公有领域高清数字美术馆</title>
+    <meta
+      name="description"
+      content="歌门艺术（GEMEN ART）聚合五大世界级美术馆 7.2 万+ CC0 公有领域馆藏与 12 幅双语精校传世名画，支持原生 IIIF 瓦片微米级缩放、临摹辅助与色彩指纹提取。"
     />
+    <meta name="theme-color" content="#0B0B0C" />
+    <link rel="canonical" href="https://gemen-art.cc.cd/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+
+    <!-- OpenGraph Social Share Card -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:site_name" content="GEMEN ART · 歌门艺术" />
+    <meta property="og:url" content="https://gemen-art.cc.cd/" />
+    <meta property="og:title" content="GEMEN ART · 歌门艺术 — 以微米级凝视重逢传世名画" />
+    <meta
+      property="og:description"
+      content="直连五大世界级美术馆 7.2 万+ CC0 公有领域高清馆藏与 12 幅双语精校镇馆名画，免费体验微米级缩放、临摹辅助与 Procreate 色板导出。"
+    />
+    <meta property="og:image" content="https://gemen-art.cc.cd/og-cover.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:alt" content="GEMEN ART 歌门艺术数字美术馆微米级油画笔触展陈封面" />
+
+    <!-- Twitter / X Social Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="GEMEN ART · 歌门艺术 — 以微米级凝视重逢传世名画" />
+    <meta
+      name="twitter:description"
+      content="直连五大世界级美术馆 7.2 万+ CC0 公有领域高清馆藏与 12 幅双语精校镇馆名画，支持原生 IIIF 瓦片微米级无极缩放。"
+    />
+    <meta name="twitter:image" content="https://gemen-art.cc.cd/og-cover.jpg" />
+    <meta name="twitter:image:alt" content="GEMEN ART 歌门艺术数字美术馆微米级油画笔触展陈封面" />
+
+    <!-- Schema.org Structured Data (WebApplication + Curated VisualArtwork Catalog) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebApplication",
+            "name": "GEMEN ART · 歌门艺术",
+            "alternateName": "歌门艺术数字美术馆",
+            "url": "https://gemen-art.cc.cd/",
+            "applicationCategory": "EducationalApplication",
+            "operatingSystem": "All",
+            "inLanguage": ["zh-CN", "en"],
+            "description": "聚合五大世界级美术馆 7.2 万+ CC0 公有领域高清馆藏与 12 幅双语精校传世名画，支持微米级无极缩放、原生 IIIF 瓦片加载、临摹辅助与色板导出。",
+            "image": "https://gemen-art.cc.cd/og-cover.jpg",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "CNY"
+            }
+          },
+          {
+            "@type": "ItemList",
+            "name": "歌门艺术双语精校镇馆特展（12 幅）",
+            "numberOfItems": 12,
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "item": {
+                  "@type": "VisualArtwork",
+                  "name": "戴珍珠耳环的少女 (Girl with a Pearl Earring)",
+                  "url": "https://gemen-art.cc.cd/?artwork=girl-with-a-pearl-earring",
+                  "creator": { "@type": "Person", "name": "Johannes Vermeer / 约翰内斯·维米尔" },
+                  "dateCreated": "c. 1665",
+                  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+                }
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "item": {
+                  "@type": "VisualArtwork",
+                  "name": "星月夜 (The Starry Night)",
+                  "url": "https://gemen-art.cc.cd/?artwork=the-starry-night",
+                  "creator": { "@type": "Person", "name": "Vincent van Gogh / 文森特·梵高" },
+                  "dateCreated": "1889",
+                  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+                }
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "item": {
+                  "@type": "VisualArtwork",
+                  "name": "神奈川冲浪里 (The Great Wave off Kanagawa)",
+                  "url": "https://gemen-art.cc.cd/?artwork=the-great-wave-off-kanagawa",
+                  "creator": { "@type": "Person", "name": "Katsushika Hokusai / 葛饰北斋" },
+                  "dateCreated": "c. 1831",
+                  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+                }
+              },
+              {
+                "@type": "ListItem",
+                "position": 4,
+                "item": {
+                  "@type": "VisualArtwork",
+                  "name": "夜巡 (The Night Watch)",
+                  "url": "https://gemen-art.cc.cd/?artwork=the-night-watch",
+                  "creator": { "@type": "Person", "name": "Rembrandt van Rijn / 伦勃朗" },
+                  "dateCreated": "1642",
+                  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+                }
+              },
+              {
+                "@type": "ListItem",
+                "position": 5,
+                "item": {
+                  "@type": "VisualArtwork",
+                  "name": "睡莲 (Water Lilies)",
+                  "url": "https://gemen-art.cc.cd/?artwork=water-lilies",
+                  "creator": { "@type": "Person", "name": "Claude Monet / 克劳德·莫奈" },
+                  "dateCreated": "1906",
+                  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+                }
+              },
+              {
+                "@type": "ListItem",
+                "position": 6,
+                "item": {
+                  "@type": "VisualArtwork",
+                  "name": "溪山行旅图 (Travelers Among Mountains and Streams)",
+                  "url": "https://gemen-art.cc.cd/?artwork=cn-fan-kuan-travelers",
+                  "creator": { "@type": "Person", "name": "Fan Kuan / 范宽" },
+                  "dateCreated": "c. 1000",
+                  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+                }
+              },
+              {
+                "@type": "ListItem",
+                "position": 7,
+                "item": {
+                  "@type": "VisualArtwork",
+                  "name": "早春图 (Early Spring)",
+                  "url": "https://gemen-art.cc.cd/?artwork=cn-guo-xi-early-spring",
+                  "creator": { "@type": "Person", "name": "Guo Xi / 郭熙" },
+                  "dateCreated": "1072",
+                  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+                }
+              },
+              {
+                "@type": "ListItem",
+                "position": 8,
+                "item": {
+                  "@type": "VisualArtwork",
+                  "name": "云山图卷 (Cloudy Mountains)",
+                  "url": "https://gemen-art.cc.cd/?artwork=cn-mi-youren-cloudy-mountains",
+                  "creator": { "@type": "Person", "name": "Mi Youren / 米友仁" },
+                  "dateCreated": "1130",
+                  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+                }
+              },
+              {
+                "@type": "ListItem",
+                "position": 9,
+                "item": {
+                  "@type": "VisualArtwork",
+                  "name": "照夜白图卷 (Night-Shining White)",
+                  "url": "https://gemen-art.cc.cd/?artwork=cn-han-gan-night-shining-white",
+                  "creator": { "@type": "Person", "name": "Han Gan / 韩干" },
+                  "dateCreated": "c. 750",
+                  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+                }
+              },
+              {
+                "@type": "ListItem",
+                "position": 10,
+                "item": {
+                  "@type": "VisualArtwork",
+                  "name": "树色平远图卷 (Old Trees, Level Distance)",
+                  "url": "https://gemen-art.cc.cd/?artwork=cn-guo-xi-old-trees",
+                  "creator": { "@type": "Person", "name": "Guo Xi / 郭熙" },
+                  "dateCreated": "c. 1080",
+                  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+                }
+              },
+              {
+                "@type": "ListItem",
+                "position": 11,
+                "item": {
+                  "@type": "VisualArtwork",
+                  "name": "虎丘十二景 · 千顷云 (Twelve Views of Tiger Hill)",
+                  "url": "https://gemen-art.cc.cd/?artwork=cn-shen-zhou-tiger-hill",
+                  "creator": { "@type": "Person", "name": "Shen Zhou / 沈周" },
+                  "dateCreated": "after 1490",
+                  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+                }
+              },
+              {
+                "@type": "ListItem",
+                "position": 12,
+                "item": {
+                  "@type": "VisualArtwork",
+                  "name": "木瓜图轴 (Quince / Mugua)",
+                  "url": "https://gemen-art.cc.cd/?artwork=cn-zhuda-quince",
+                  "creator": { "@type": "Person", "name": "Zhu Da / 八大山人" },
+                  "dateCreated": "1690",
+                  "license": "https://creativecommons.org/publicdomain/zero/1.0/"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
   </head>
   <body class="bg-[#0B0B0C] text-[#F4F4F0] antialiased selection:bg-[#C5A059]/30 selection:text-[#F4F4F0]">
     <div id="root"></div>
+    <noscript>
+      <main style="max-width:860px;margin:48px auto;padding:24px;color:#F4F4F0;font-family:serif;">
+        <h1>GEMEN ART · 歌门艺术 — 公有领域高清数字美术馆</h1>
+        <p>聚合克利夫兰、纽约大都会、丹麦国立、伦敦 V&amp;A 与阿姆斯特丹国立五大世界级美术馆 7.2 万+ CC0 公有领域数字馆藏，以及 12 幅双语精校传世名画。</p>
+        <ul>
+          <li><a href="/?artwork=girl-with-a-pearl-earring" style="color:#C5A059;">戴珍珠耳环的少女 — Johannes Vermeer (c. 1665)</a></li>
+          <li><a href="/?artwork=the-starry-night" style="color:#C5A059;">星月夜 — Vincent van Gogh (1889)</a></li>
+          <li><a href="/?artwork=the-great-wave-off-kanagawa" style="color:#C5A059;">神奈川冲浪里 — Katsushika Hokusai (c. 1831)</a></li>
+          <li><a href="/?artwork=the-night-watch" style="color:#C5A059;">夜巡 — Rembrandt van Rijn (1642)</a></li>
+          <li><a href="/?artwork=water-lilies" style="color:#C5A059;">睡莲 — Claude Monet (1906)</a></li>
+          <li><a href="/?artwork=cn-fan-kuan-travelers" style="color:#C5A059;">溪山行旅图 — 范宽 (北宋)</a></li>
+          <li><a href="/?artwork=cn-guo-xi-early-spring" style="color:#C5A059;">早春图 — 郭熙 (北宋 1072)</a></li>
+          <li><a href="/?artwork=cn-mi-youren-cloudy-mountains" style="color:#C5A059;">云山图卷 — 米友仁 (南宋 1130)</a></li>
+          <li><a href="/?artwork=cn-han-gan-night-shining-white" style="color:#C5A059;">照夜白图卷 — 韩干 (唐代)</a></li>
+          <li><a href="/?artwork=cn-guo-xi-old-trees" style="color:#C5A059;">树色平远图卷 — 郭熙 (北宋)</a></li>
+          <li><a href="/?artwork=cn-shen-zhou-tiger-hill" style="color:#C5A059;">虎丘十二景 · 千顷云 — 沈周 (明代)</a></li>
+          <li><a href="/?artwork=cn-zhuda-quince" style="color:#C5A059;">木瓜图轴 — 八大山人 (清代 1690)</a></li>
+        </ul>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-

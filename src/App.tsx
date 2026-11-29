@@ -19,6 +19,8 @@ import { translateSearchQuery, type SearchIndexItem } from './utils/artDictionar
 const SHORTLIST_STORAGE_KEY = 'gemen_art_shortlist_v1';
 const PAGE_SIZE = 24;
 const CLIENT_CACHE_TTL_MS = 10 * 60 * 1000;
+const ALL_CURATED_ARTWORKS: Artwork[] = [...FEATURED_ARTWORKS, ...CHINESE_CURATED_ARTWORKS];
+const DEFAULT_PAGE_TITLE = 'GEMEN ART · 歌门艺术 — 公有领域高清数字美术馆';
 
 interface CachedArchivePage {
   expiresAt: number;
@@ -68,7 +70,12 @@ export default function App() {
   const [retryCounter, setRetryCounter] = useState<number>(0);
 
   const [shortlist, setShortlist] = useState<Artwork[]>(() => loadShortlist());
-  const [selectedArtwork, setSelectedArtwork] = useState<Artwork | null>(null);
+  const [selectedArtwork, setSelectedArtwork] = useState<Artwork | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const requestedId = new URLSearchParams(window.location.search).get('artwork');
+    if (!requestedId) return null;
+    return ALL_CURATED_ARTWORKS.find((item) => item.id === requestedId) || null;
+  });
   const [patronageArtwork, setPatronageArtwork] = useState<Artwork | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
@@ -287,14 +294,14 @@ export default function App() {
 
     if (category === 'featured') {
       const filtered = qLower
-        ? FEATURED_ARTWORKS.filter(
+        ? ALL_CURATED_ARTWORKS.filter(
             (a) =>
               matchesLocal(a.curatedTitleZh || a.titleZh) ||
               matchesLocal(a.titleEn) ||
               matchesLocal(a.artistEn) ||
               matchesLocal(a.artistZh)
           )
-        : FEATURED_ARTWORKS;
+        : ALL_CURATED_ARTWORKS;
       return {
         displayedArtworks: filtered,
         displayedTotal: filtered.length,
@@ -386,6 +393,40 @@ export default function App() {
       document.body.style.overflow = '';
     };
   }, [selectedArtwork, patronageArtwork]);
+
+  // Keep page title, canonical URL, og:url, and ?artwork= query in sync for SEO & sharing
+  useEffect(() => {
+    const baseUrl = window.location.origin + window.location.pathname;
+    const isCuratedLinkable =
+      selectedArtwork && ALL_CURATED_ARTWORKS.some((item) => item.id === selectedArtwork.id);
+    const nextUrl = isCuratedLinkable
+      ? `${baseUrl}?artwork=${encodeURIComponent(selectedArtwork.id)}`
+      : baseUrl;
+
+    if (selectedArtwork) {
+      const title = selectedArtwork.curatedTitleZh || selectedArtwork.titleZh;
+      const artist = selectedArtwork.artistZh || selectedArtwork.artistEn;
+      document.title = `${title} · ${artist} — GEMEN ART 歌门艺术`;
+    } else {
+      document.title = DEFAULT_PAGE_TITLE;
+    }
+
+    try {
+      const targetRelative = isCuratedLinkable
+        ? `${window.location.pathname}?artwork=${encodeURIComponent(selectedArtwork.id)}`
+        : window.location.pathname;
+      if (window.location.pathname + window.location.search !== targetRelative) {
+        window.history.replaceState(null, '', targetRelative);
+      }
+    } catch {
+      // Ignore history API restrictions in embedded frames
+    }
+
+    const canonical = document.querySelector('link[rel="canonical"]');
+    if (canonical) canonical.setAttribute('href', nextUrl);
+    const ogUrl = document.querySelector('meta[property="og:url"]');
+    if (ogUrl) ogUrl.setAttribute('content', nextUrl);
+  }, [selectedArtwork]);
 
   const handleGoHome = useCallback(() => {
     setPatronageArtwork(null);

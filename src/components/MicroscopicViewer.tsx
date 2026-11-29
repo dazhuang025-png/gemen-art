@@ -79,7 +79,9 @@ export function MicroscopicViewer({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [useProxyForViewer, setUseProxyForViewer] = useState(false);
+  const [viewerStage, setViewerStage] = useState<'iiif' | 'direct' | 'proxy'>(() =>
+    artwork.iiifInfoUrl ? 'iiif' : 'direct'
+  );
   const [retryCount, setRetryCount] = useState(0);
   const [zoomFactor, setZoomFactor] = useState(1);
   const [isDownloading, setIsDownloading] = useState(false);
@@ -191,10 +193,10 @@ export function MicroscopicViewer({
     setIsAutoPlaying(false);
     setIsSamplingCruise(false);
     setReticlePos(null);
-    setUseProxyForViewer(false);
+    setViewerStage(artwork.iiifInfoUrl ? 'iiif' : 'direct');
     setArtworkBox(null);
     pendingFlyStopRef.current = null;
-  }, [artwork.id]);
+  }, [artwork.id, artwork.iiifInfoUrl]);
 
   // Dynamically extract 5 dominant pigment colors when viewing live archive artworks
   useEffect(() => {
@@ -234,18 +236,23 @@ export function MicroscopicViewer({
     setArtworkBox(null);
 
     const isDesktop = window.innerWidth >= 768;
+    const isNativeIiif = viewerStage === 'iiif' && Boolean(artwork.iiifInfoUrl);
     const resolvedViewerUrl =
-      useProxyForViewer && artwork.imageUrl.startsWith('https://')
+      viewerStage === 'proxy' && artwork.imageUrl.startsWith('https://')
         ? `/api/image-proxy?url=${encodeURIComponent(artwork.imageUrl)}`
         : artwork.imageUrl;
 
+    const tileSources = isNativeIiif
+      ? (artwork.iiifInfoUrl as string)
+      : ({
+          type: 'image',
+          url: resolvedViewerUrl,
+          buildPyramid: false,
+        } as unknown as OpenSeadragon.TileSourceOptions);
+
     const viewer = OpenSeadragon({
       element: container,
-      tileSources: {
-        type: 'image',
-        url: resolvedViewerUrl,
-        buildPyramid: false,
-      } as unknown as OpenSeadragon.TileSourceOptions,
+      tileSources,
       drawer: 'canvas',
       crossOriginPolicy: false,
       ajaxWithCredentials: false,
@@ -254,7 +261,7 @@ export function MicroscopicViewer({
       animationTime: 0.8,
       blendTime: 0.25,
       springStiffness: 6.5,
-      maxZoomPixelRatio: 8,
+      maxZoomPixelRatio: isNativeIiif ? 3 : 8,
       minZoomImageRatio: 0.7,
       visibilityRatio: 0.5,
       constrainDuringPan: false,
@@ -397,9 +404,12 @@ export function MicroscopicViewer({
     viewer.addHandler('canvas-scroll', handleUserManualInteract);
 
     viewer.addHandler('open-failed', () => {
-      if (!useProxyForViewer && artwork.imageUrl.startsWith('https://')) {
+      if (viewerStage === 'iiif') {
+        // Gracefully fall back from IIIF info.json to direct high-res image if CORS/network flakes
+        setViewerStage('direct');
+      } else if (viewerStage === 'direct' && artwork.imageUrl.startsWith('https://')) {
         // Automatically fall back to same-origin image proxy on direct CDN block/failure
-        setUseProxyForViewer(true);
+        setViewerStage('proxy');
       } else {
         setIsLoading(false);
         setLoadFailed(true);
@@ -410,7 +420,7 @@ export function MicroscopicViewer({
       viewer.destroy();
       viewerRef.current = null;
     };
-  }, [artwork.id, artwork.imageUrl, useProxyForViewer, retryCount]);
+  }, [artwork.id, artwork.imageUrl, artwork.iiifInfoUrl, viewerStage, retryCount]);
 
   // Apply OpenSeadragon native horizontal mirror flip (keeps mouse pan & zoom natural)
   useEffect(() => {
@@ -1308,7 +1318,7 @@ export function MicroscopicViewer({
           {artwork.thumbnailUrl ? (
             <img
               src={
-                useProxyForViewer && artwork.thumbnailUrl.startsWith('https://')
+                viewerStage === 'proxy' && artwork.thumbnailUrl.startsWith('https://')
                   ? `/api/image-proxy?url=${encodeURIComponent(artwork.thumbnailUrl)}`
                   : artwork.thumbnailUrl
               }
@@ -1336,7 +1346,7 @@ export function MicroscopicViewer({
 
           <div className="fixed top-5 left-1/2 -translate-x-1/2 sm:top-6 z-20 flex items-center gap-2.5 px-3.5 h-10 bg-[#141416]/90 backdrop-blur-md border border-[#262629] text-[11px] tracking-[0.06em] text-[#F4F4F0] whitespace-nowrap">
             <Loader2 className="w-3.5 h-3.5 animate-spin text-[#C5A059]" strokeWidth={1.5} />
-            <span>正在加载超清母版</span>
+            <span>{viewerStage === 'iiif' ? '正在连接原生 IIIF 瓦片' : '正在加载高清画布'}</span>
             <span className="text-[#262629]" aria-hidden="true">
               |
             </span>
@@ -1354,7 +1364,10 @@ export function MicroscopicViewer({
           </p>
           <button
             type="button"
-            onClick={() => setRetryCount((c) => c + 1)}
+            onClick={() => {
+              setViewerStage(artwork.iiifInfoUrl ? 'iiif' : 'direct');
+              setRetryCount((c) => c + 1);
+            }}
             className="mt-5 px-5 py-2.5 text-xs border border-[#262629] hover:border-[#C5A059] text-[#F4F4F0] rounded-none transition-colors cursor-pointer"
           >
             重新加载画作
@@ -2002,6 +2015,23 @@ export function MicroscopicViewer({
             </div>
 
             <div className="flex items-baseline justify-between gap-4">
+              <dt className="text-[#8E8E93] shrink-0">影像引擎</dt>
+              <dd
+                className={`text-right ${
+                  viewerStage === 'iiif' && artwork.iiifInfoUrl
+                    ? 'text-[#C5A059]'
+                    : 'text-[#F4F4F0]'
+                }`}
+              >
+                {viewerStage === 'iiif' && artwork.iiifInfoUrl
+                  ? '博物馆原生 IIIF 瓦片金字塔'
+                  : viewerStage === 'proxy'
+                  ? '高清画布（同源代理通道）'
+                  : '高清单幅直连画布'}
+              </dd>
+            </div>
+
+            <div className="flex items-baseline justify-between gap-4">
               <dt className="text-[#8E8E93] shrink-0">版权声明</dt>
               <dd className="text-right text-[#C5A059]">CC0 Public Domain</dd>
             </div>
@@ -2013,7 +2043,7 @@ export function MicroscopicViewer({
               {artwork.curatorialIntroZh && (
                 <div>
                   <p className="text-[11px] tracking-[0.1em] text-[#C5A059] uppercase mb-2">
-                    Curatorial Guide · 策展导读
+                    Curatorial Guide · 双语精校策展导读
                   </p>
                   <p className="text-xs leading-[1.85] text-[#F4F4F0]/90">
                     {artwork.curatorialIntroZh}
@@ -2047,7 +2077,7 @@ export function MicroscopicViewer({
             <div className="border-t border-[#262629] pt-6">
               <div className="flex items-center justify-between gap-3 mb-2.5">
                 <p className="text-[11px] tracking-[0.1em] text-[#8E8E93] uppercase">
-                  Curatorial Note · 馆藏导览
+                  Museum Raw Record · 博物馆原始档案
                 </p>
 
                 {canTranslateNote && (
